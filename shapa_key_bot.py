@@ -33,7 +33,6 @@ bot = telebot.TeleBot(BOT_TOKEN, parse_mode="HTML")
 app = Flask(__name__)
 
 DB_LOCK = Lock()
-# Бір процесс ішінде бот пен API кілттерді лезде оқуы үшін жедел кэш (базамен синхрондалады)
 ACTIVE_KEYS_CACHE: dict[str, dict] = {}
 
 KEY_PATTERN = re.compile(r"^SHAPA-[A-Z0-9]{4}-[A-Z0-9]{4}$")
@@ -85,7 +84,7 @@ def api_health():
 
 @app.route("/api/debug-keys", methods=["GET"])
 def api_debug_keys():
-    """Базадағы кілттердің бар-жоғын (мәндерін жасыра отырып) санау үшін."""
+    """Базадағы кілттердің тізімін көрсетеді."""
     with DB_LOCK:
         try:
             with _open_db_connection() as conn:
@@ -94,18 +93,39 @@ def api_debug_keys():
             pass
         keys_list = sorted(list(ACTIVE_KEYS_CACHE.keys()))
     return jsonify({"count": len(keys_list), "keys": keys_list}), 200
-                "message": message,
-                "expires_at": expires_iso,
-            }
-        ), (200 if ok else 403)
+
+
+@app.route("/api/verify-key", methods=["POST", "OPTIONS"])
+def api_verify_key():
+    """Сайттан келген кілтті тексеріп, JSON нәтиже қайтарады."""
+    if request.method == "OPTIONS":
+        return ("", 204)
+
+    try:
+        payload = request.get_json(silent=True) or {}
+        key_code = str(payload.get("key", "")).strip().upper()
+        ok, message, expires_iso = verify_key_for_client(key_code)
+        return (
+            jsonify(
+                {
+                    "valid": ok,
+                    "message": message,
+                    "expires_at": expires_iso,
+                }
+            ),
+            (200 if ok else 403),
+        )
     except Exception:
-        return jsonify(
-            {
-                "valid": False,
-                "message": "Серверде кілтті тексеру кезінде қате шықты.",
-                "expires_at": None,
-            }
-        ), 500
+        return (
+            jsonify(
+                {
+                    "valid": False,
+                    "message": "Серверде кілтті тексеру кезінде қате шықты.",
+                    "expires_at": None,
+                }
+            ),
+            500,
+        )
 
 
 def start_api_server() -> None:
@@ -230,10 +250,7 @@ def get_key_record(normalized_key: str) -> Optional[dict]:
 
 
 def verify_key_for_client(key_code: str) -> Tuple[bool, str, Optional[str]]:
-    """
-    Сайт/софт сұранысы үшін кілтті тексереді.
-    Тек базада бар, жойылмаған және мерзімі бітпеген кілттерді өткізеді.
-    """
+    """Сайт/софт сұранысы үшін кілтті тексереді."""
     normalized = key_code.strip().upper()
     if not KEY_PATTERN.match(normalized):
         return False, "Кілт форматы қате. Мысалы: SHAPA-A1B2-C3D4", None
@@ -293,7 +310,7 @@ def check_key_status(key_code: str) -> Tuple[bool, str]:
 
 
 def revoke_key(key_code: str) -> Tuple[bool, str]:
-    """Кілтті жояды (өшірілген деп белгілейді, әрі қарай істемейді)."""
+    """Кілтті жояды."""
     normalized = key_code.strip().upper()
     if not KEY_PATTERN.match(normalized):
         return False, "Кілт форматы қате."
@@ -315,7 +332,7 @@ def revoke_key(key_code: str) -> Tuple[bool, str]:
 
 
 def main_menu_keyboard() -> types.ReplyKeyboardMarkup:
-    """Басты басқару пернетақтасы (тек админге арналған)."""
+    """Басты басқару пернетақтасы."""
     kb = types.ReplyKeyboardMarkup(resize_keyboard=True)
     kb.row(types.KeyboardButton("Key"))
     kb.row(types.KeyboardButton("Тексеру"), types.KeyboardButton("Кілтті жою"))
@@ -343,7 +360,6 @@ def is_admin(message_or_call) -> bool:
     return user_id == ADMIN_ID
 
 
-# Қолданушының келесі күтілетін әрекеті ("check" немесе "revoke")
 pending_action: dict[int, Optional[str]] = {ADMIN_ID: None}
 
 
