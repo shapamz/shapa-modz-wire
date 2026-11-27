@@ -1,2 +1,2 @@
-pyTelegramBotAPI4.24.0
-flask3.0.3
+pyTelegramBotAPI
+flask
