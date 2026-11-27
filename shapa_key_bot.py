@@ -4,7 +4,7 @@ import secrets
 import sqlite3
 import string
 from datetime import datetime, timedelta, timezone
-from threading import Thread
+from threading import Lock, Thread
 from typing import Optional, Tuple
 
 from flask import Flask, jsonify, request
@@ -29,6 +29,10 @@ API_PORT = int(API_PORT_RAW) if API_PORT_RAW.isdigit() else 8000
 bot = telebot.TeleBot(BOT_TOKEN, parse_mode="HTML")
 app = Flask(__name__)
 
+DB_LOCK = Lock()
+# Бір процесс ішінде бот пен API кілттерді лезде оқуы үшін жедел кэш (базамен синхрондалады)
+ACTIVE_KEYS_CACHE: dict[str, dict] = {}
+
 KEY_PATTERN = re.compile(r"^SHAPA-[A-Z0-9]{4}-[A-Z0-9]{4}$")
 
 DURATIONS = {
@@ -43,8 +47,16 @@ def add_cors_headers(response):
     """GitHub Pages сайтынан API-ге сұраныс жіберуге CORS рұқсатын қосады."""
     response.headers["Access-Control-Allow-Origin"] = "*"
     response.headers["Access-Control-Allow-Headers"] = "Content-Type"
-    response.headers["Access-Control-Allow-Methods"] = "POST, OPTIONS"
+    response.headers["Access-Control-Allow-Methods"] = "POST, GET, OPTIONS"
     return response
+
+
+@app.route("/api/health", methods=["GET"])
+def api_health():
+    """Сервер мен базаның тірі екенін тексеру нүктесі."""
+    with DB_LOCK:
+        total_keys = len(ACTIVE_KEYS_CACHE)
+    return jsonify({"ok": True, "db_path": DB_PATH, "cached_keys": total_keys}), 200
 
 
 @app.route("/api/verify-key", methods=["POST", "OPTIONS"])
@@ -88,40 +100,55 @@ def now_utc() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def sync_cache_from_db(conn: sqlite3.Connection) -> None:
+    """SQLite базасындағы кілттерді жедел кэшпен синхрондайды."""
+    rows = conn.execute(
+        "SELECT key_code, duration_label, expires_at, is_revoked FROM keys"
+    ).fetchall()
+    ACTIVE_KEYS_CACHE.clear()
+    for code, dur_lbl, exp_iso, revoked in rows:
+        ACTIVE_KEYS_CACHE[str(code).upper()] = {
+            "duration_label": dur_lbl,
+            "expires_at": exp_iso,
+            "is_revoked": int(revoked),
+        }
+
+
 def init_db() -> None:
-    """Дерекқор кестесін құрады (кілттер мен мерзімдер)."""
+    """Дерекқор кестесін құрады және кэшті жүктейді."""
     db_dir = os.path.dirname(DB_PATH)
     if db_dir:
         os.makedirs(db_dir, exist_ok=True)
-    with sqlite3.connect(DB_PATH) as conn:
-        conn.execute(
-            """
-            CREATE TABLE IF NOT EXISTS keys (
-                key_code TEXT PRIMARY KEY,
-                duration_label TEXT NOT NULL,
-                created_at TEXT NOT NULL,
-                expires_at TEXT NOT NULL,
-                is_revoked INTEGER NOT NULL DEFAULT 0,
-                bound_session TEXT DEFAULT NULL
+    with DB_LOCK:
+        with sqlite3.connect(DB_PATH, check_same_thread=False) as conn:
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS keys (
+                    key_code TEXT PRIMARY KEY,
+                    duration_label TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    expires_at TEXT NOT NULL,
+                    is_revoked INTEGER NOT NULL DEFAULT 0,
+                    bound_session TEXT DEFAULT NULL
+                )
+                """
             )
-            """
-        )
-        conn.commit()
+            conn.commit()
+            sync_cache_from_db(conn)
 
 
 def generate_unique_key() -> str:
     """Бұрын базада кездеспеген SHAPA-XXXX-XXXX форматындағы кілт жасайды."""
     alphabet = string.ascii_uppercase + string.digits
-    with sqlite3.connect(DB_PATH) as conn:
-        while True:
-            part1 = "".join(secrets.choice(alphabet) for _ in range(4))
-            part2 = "".join(secrets.choice(alphabet) for _ in range(4))
-            candidate = f"SHAPA-{part1}-{part2}"
-            row = conn.execute(
-                "SELECT 1 FROM keys WHERE key_code = ?", (candidate,)
-            ).fetchone()
-            if row is None:
-                return candidate
+    with DB_LOCK:
+        with sqlite3.connect(DB_PATH, check_same_thread=False) as conn:
+            sync_cache_from_db(conn)
+            while True:
+                part1 = "".join(secrets.choice(alphabet) for _ in range(4))
+                part2 = "".join(secrets.choice(alphabet) for _ in range(4))
+                candidate = f"SHAPA-{part1}-{part2}"
+                if candidate not in ACTIVE_KEYS_CACHE:
+                    return candidate
 
 
 def create_key_record(duration_key: str) -> Tuple[str, str, datetime]:
@@ -131,15 +158,17 @@ def create_key_record(duration_key: str) -> Tuple[str, str, datetime]:
     expires = created + delta
     key_code = generate_unique_key()
 
-    with sqlite3.connect(DB_PATH) as conn:
-        conn.execute(
-            """
-            INSERT INTO keys (key_code, duration_label, created_at, expires_at, is_revoked)
-            VALUES (?, ?, ?, ?, 0)
-            """,
-            (key_code, label, created.isoformat(), expires.isoformat()),
-        )
-        conn.commit()
+    with DB_LOCK:
+        with sqlite3.connect(DB_PATH, check_same_thread=False) as conn:
+            conn.execute(
+                """
+                INSERT INTO keys (key_code, duration_label, created_at, expires_at, is_revoked)
+                VALUES (?, ?, ?, ?, 0)
+                """,
+                (key_code, label, created.isoformat(), expires.isoformat()),
+            )
+            conn.commit()
+            sync_cache_from_db(conn)
 
     return key_code, label, expires
 
@@ -156,6 +185,32 @@ def format_remaining(expires_at: datetime) -> str:
     return f"{days} күн {hours} сағат {minutes} мин"
 
 
+def get_key_record(normalized_key: str) -> Optional[dict]:
+    """Кілтті алдымен SQLite базасынан, табылмаса процестегі кэштен алады."""
+    with DB_LOCK:
+        try:
+            with sqlite3.connect(DB_PATH, check_same_thread=False) as conn:
+                row = conn.execute(
+                    """
+                    SELECT duration_label, expires_at, is_revoked
+                    FROM keys
+                    WHERE key_code = ?
+                    """,
+                    (normalized_key,),
+                ).fetchone()
+                if row is not None:
+                    rec = {
+                        "duration_label": row[0],
+                        "expires_at": row[1],
+                        "is_revoked": int(row[2]),
+                    }
+                    ACTIVE_KEYS_CACHE[normalized_key] = rec
+                    return rec
+        except Exception:
+            pass
+        return ACTIVE_KEYS_CACHE.get(normalized_key)
+
+
 def verify_key_for_client(key_code: str) -> Tuple[bool, str, Optional[str]]:
     """
     Сайт/софт сұранысы үшін кілтті тексереді.
@@ -165,32 +220,23 @@ def verify_key_for_client(key_code: str) -> Tuple[bool, str, Optional[str]]:
     if not KEY_PATTERN.match(normalized):
         return False, "Кілт форматы қате. Мысалы: SHAPA-A1B2-C3D4", None
 
-    try:
-        with sqlite3.connect(DB_PATH) as conn:
-            row = conn.execute(
-                """
-                SELECT duration_label, expires_at, is_revoked
-                FROM keys
-                WHERE key_code = ?
-                """,
-                (normalized,),
-            ).fetchone()
+    rec = get_key_record(normalized)
+    if rec is None:
+        return False, "Бұл кілт базада жоқ (жарамсыз).", None
 
-        if row is None:
-            return False, "Бұл кілт базада жоқ (жарамсыз).", None
+    duration_label = rec["duration_label"]
+    expires_iso = rec["expires_at"]
+    is_revoked = rec["is_revoked"]
 
-        duration_label, expires_iso, is_revoked = row
-        if is_revoked:
-            return False, "Бұл кілт өшірілген немесе жойылған.", None
+    if is_revoked:
+        return False, "Бұл кілт өшірілген немесе жойылған.", None
 
-        expires_dt = datetime.fromisoformat(expires_iso)
-        if now_utc() >= expires_dt:
-            return False, f"Кілттің мерзімі біткен ({duration_label}).", None
+    expires_dt = datetime.fromisoformat(expires_iso)
+    if now_utc() >= expires_dt:
+        return False, f"Кілттің мерзімі біткен ({duration_label}).", None
 
-        rem_text = format_remaining(expires_dt)
-        return True, f"Кілт белсенді ({duration_label}). Қалғаны: {rem_text}", expires_dt.isoformat()
-    except Exception:
-        return False, "Базаны тексеру кезінде қате шықты.", None
+    rem_text = format_remaining(expires_dt)
+    return True, f"Кілт белсенді ({duration_label}). Қалғаны: {rem_text}", expires_dt.isoformat()
 
 
 def check_key_status(key_code: str) -> Tuple[bool, str]:
@@ -199,20 +245,14 @@ def check_key_status(key_code: str) -> Tuple[bool, str]:
     if not KEY_PATTERN.match(normalized):
         return False, "Кілт форматы қате. Мысалы: <code>SHAPA-A1B2-C3D4</code>"
 
-    with sqlite3.connect(DB_PATH) as conn:
-        row = conn.execute(
-            """
-            SELECT duration_label, expires_at, is_revoked
-            FROM keys
-            WHERE key_code = ?
-            """,
-            (normalized,),
-        ).fetchone()
-
-    if row is None:
+    rec = get_key_record(normalized)
+    if rec is None:
         return False, f"<code>{normalized}</code> кілті базадан табылмады."
 
-    duration_label, expires_iso, is_revoked = row
+    duration_label = rec["duration_label"]
+    expires_iso = rec["expires_at"]
+    is_revoked = rec["is_revoked"]
+
     if is_revoked:
         return False, f"<code>{normalized}</code> кілті жойылған (белсенді емес)."
 
@@ -240,14 +280,18 @@ def revoke_key(key_code: str) -> Tuple[bool, str]:
     if not KEY_PATTERN.match(normalized):
         return False, "Кілт форматы қате."
 
-    with sqlite3.connect(DB_PATH) as conn:
-        cur = conn.execute(
-            "UPDATE keys SET is_revoked = 1 WHERE key_code = ?",
-            (normalized,),
-        )
-        conn.commit()
-        if cur.rowcount == 0:
-            return False, f"<code>{normalized}</code> кілті табылмады."
+    with DB_LOCK:
+        with sqlite3.connect(DB_PATH, check_same_thread=False) as conn:
+            cur = conn.execute(
+                "UPDATE keys SET is_revoked = 1 WHERE key_code = ?",
+                (normalized,),
+            )
+            conn.commit()
+            sync_cache_from_db(conn)
+            if cur.rowcount == 0 and normalized not in ACTIVE_KEYS_CACHE:
+                return False, f"<code>{normalized}</code> кілті табылмады."
+            if normalized in ACTIVE_KEYS_CACHE:
+                ACTIVE_KEYS_CACHE[normalized]["is_revoked"] = 1
 
     return True, f"<code>{normalized}</code> кілті жойылды — енді ол жұмыс істемейді."
 
