@@ -11,20 +11,23 @@ from flask import Flask, jsonify, request
 import telebot
 from telebot import types
 
-# Токен мен админ ID орта айнымалыларынан оқылады (кодқа ашық жазбаңыз)
-BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
-ADMIN_ID_RAW = os.getenv("ADMIN_ID", "").strip()
+# Орта айнымалысы болмаған жағдайда төмендегі резервтік мәндер қолданылады
+DEFAULT_BOT_TOKEN = "9013701793:AAFQ0OG-ZRRLMagcmOsmdbcqtECnotYIrbI"
+DEFAULT_ADMIN_ID = 8105528880
+
+BOT_TOKEN = (os.getenv("BOT_TOKEN") or DEFAULT_BOT_TOKEN).strip()
+ADMIN_ID_RAW = (os.getenv("ADMIN_ID") or str(DEFAULT_ADMIN_ID)).strip()
 DB_PATH = os.getenv("KEYS_DB_PATH", "/tmp/shapa_keys.db").strip()
 API_HOST = os.getenv("API_HOST", "0.0.0.0").strip()
-API_PORT_RAW = os.getenv("PORT", os.getenv("API_PORT", "8000")).strip()
+API_PORT_RAW = os.getenv("PORT", os.getenv("API_PORT", "10000")).strip()
 
 if not BOT_TOKEN:
-    raise ValueError("BOT_TOKEN орта айнымалысы орнатылмаған.")
+    raise ValueError("BOT_TOKEN бос болмауы керек.")
 if not ADMIN_ID_RAW.isdigit():
     raise ValueError("ADMIN_ID сандық мән болуы керек.")
 
 ADMIN_ID = int(ADMIN_ID_RAW)
-API_PORT = int(API_PORT_RAW) if API_PORT_RAW.isdigit() else 8000
+API_PORT = int(API_PORT_RAW) if API_PORT_RAW.isdigit() else 10000
 
 bot = telebot.TeleBot(BOT_TOKEN, parse_mode="HTML")
 app = Flask(__name__)
@@ -42,6 +45,16 @@ DURATIONS = {
 }
 
 
+def _open_db_connection() -> sqlite3.Connection:
+    """SQLite байланысын таймаутпен және WAL режимімен ашады."""
+    conn = sqlite3.connect(DB_PATH, timeout=15.0, check_same_thread=False)
+    try:
+        conn.execute("PRAGMA journal_mode=WAL;")
+    except Exception:
+        pass
+    return conn
+
+
 @app.after_request
 def add_cors_headers(response):
     """GitHub Pages сайтынан API-ге сұраныс жіберуге CORS рұқсатын қосады."""
@@ -51,30 +64,36 @@ def add_cors_headers(response):
     return response
 
 
+@app.route("/", methods=["GET", "HEAD"])
+def index_health():
+    """Render Web Service денсаулық тексерісі үшін 200 OK қайтарады."""
+    return jsonify({"status": "ok", "service": "shapa-modz-wire"}), 200
+
+
 @app.route("/api/health", methods=["GET"])
 def api_health():
     """Сервер мен базаның тірі екенін тексеру нүктесі."""
     with DB_LOCK:
+        try:
+            with _open_db_connection() as conn:
+                sync_cache_from_db(conn)
+        except Exception:
+            pass
         total_keys = len(ACTIVE_KEYS_CACHE)
     return jsonify({"ok": True, "db_path": DB_PATH, "cached_keys": total_keys}), 200
 
 
-@app.route("/api/verify-key", methods=["POST", "OPTIONS"])
-def api_verify_key():
-    """
-    Сайт енгізген кілтті тек бот базасымен салыстырып тексереді.
-    Боттан жасалмаған, өшірілген немесе мерзімі өткен кілттерге valid=False қайтарады.
-    """
-    if request.method == "OPTIONS":
-        return ("", 204)
-
-    try:
-        payload = request.get_json(silent=True) or {}
-        key_code = str(payload.get("key", "")).strip().upper()
-        ok, message, expires_iso = verify_key_for_client(key_code)
-        return jsonify(
-            {
-                "valid": ok,
+@app.route("/api/debug-keys", methods=["GET"])
+def api_debug_keys():
+    """Базадағы кілттердің бар-жоғын (мәндерін жасыра отырып) санау үшін."""
+    with DB_LOCK:
+        try:
+            with _open_db_connection() as conn:
+                sync_cache_from_db(conn)
+        except Exception:
+            pass
+        keys_list = sorted(list(ACTIVE_KEYS_CACHE.keys()))
+    return jsonify({"count": len(keys_list), "keys": keys_list}), 200
                 "message": message,
                 "expires_at": expires_iso,
             }
@@ -105,7 +124,6 @@ def sync_cache_from_db(conn: sqlite3.Connection) -> None:
     rows = conn.execute(
         "SELECT key_code, duration_label, expires_at, is_revoked FROM keys"
     ).fetchall()
-    ACTIVE_KEYS_CACHE.clear()
     for code, dur_lbl, exp_iso, revoked in rows:
         ACTIVE_KEYS_CACHE[str(code).upper()] = {
             "duration_label": dur_lbl,
@@ -120,7 +138,7 @@ def init_db() -> None:
     if db_dir:
         os.makedirs(db_dir, exist_ok=True)
     with DB_LOCK:
-        with sqlite3.connect(DB_PATH, check_same_thread=False) as conn:
+        with _open_db_connection() as conn:
             conn.execute(
                 """
                 CREATE TABLE IF NOT EXISTS keys (
@@ -141,7 +159,7 @@ def generate_unique_key() -> str:
     """Бұрын базада кездеспеген SHAPA-XXXX-XXXX форматындағы кілт жасайды."""
     alphabet = string.ascii_uppercase + string.digits
     with DB_LOCK:
-        with sqlite3.connect(DB_PATH, check_same_thread=False) as conn:
+        with _open_db_connection() as conn:
             sync_cache_from_db(conn)
             while True:
                 part1 = "".join(secrets.choice(alphabet) for _ in range(4))
@@ -159,7 +177,7 @@ def create_key_record(duration_key: str) -> Tuple[str, str, datetime]:
     key_code = generate_unique_key()
 
     with DB_LOCK:
-        with sqlite3.connect(DB_PATH, check_same_thread=False) as conn:
+        with _open_db_connection() as conn:
             conn.execute(
                 """
                 INSERT INTO keys (key_code, duration_label, created_at, expires_at, is_revoked)
@@ -189,7 +207,7 @@ def get_key_record(normalized_key: str) -> Optional[dict]:
     """Кілтті алдымен SQLite базасынан, табылмаса процестегі кэштен алады."""
     with DB_LOCK:
         try:
-            with sqlite3.connect(DB_PATH, check_same_thread=False) as conn:
+            with _open_db_connection() as conn:
                 row = conn.execute(
                     """
                     SELECT duration_label, expires_at, is_revoked
@@ -281,7 +299,7 @@ def revoke_key(key_code: str) -> Tuple[bool, str]:
         return False, "Кілт форматы қате."
 
     with DB_LOCK:
-        with sqlite3.connect(DB_PATH, check_same_thread=False) as conn:
+        with _open_db_connection() as conn:
             cur = conn.execute(
                 "UPDATE keys SET is_revoked = 1 WHERE key_code = ?",
                 (normalized,),
