@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SHAPA MODZ WIRE — Вход и Кабинет</title>
+  <style>
+    /* Основные токены оформления тёмного интерфейса */
+    :root {
+      --bg: #090b10;
+      --card: #141822;
+      --box: #0d1017;
+      --border: rgba(255, 255, 255, 0.11);
+      --accent: #e11d48;
+      --accent-glow: rgba(225, 29, 72, 0.35);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --ok: #22c55e;
+      --err: #ef4444;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background:
+        radial-gradient(circle at 18% 15%, rgba(225, 29, 72, 0.16), transparent 45%),
+        radial-gradient(circle at 82% 85%, rgba(56, 189, 248, 0.12), transparent 45%),
+        var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 440px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 24px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    }
+
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .brand {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+    }
+
+    .tg-circle {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #38bdf8, #0284c7);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-decoration: none;
+      flex-shrink: 0;
+      box-shadow: 0 8px 20px rgba(2, 132, 199, 0.35);
+    }
+
+    .tg-circle svg {
+      width: 21px;
+      height: 21px;
+      fill: #ffffff;
+    }
+
+    .sub {
+      margin: 0 0 14px;
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    input {
+      width: 100%;
+      padding: 13px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--box);
+      color: var(--text);
+      font-size: 14px;
+      letter-spacing: 0.7px;
+      margin-bottom: 12px;
+      outline: none;
+    }
+
+    input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-glow);
+    }
+
+    button, a.action-link {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: none;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-block;
+      text-align: center;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #f43f5e, #be123c);
+      color: #ffffff;
+      box-shadow: 0 10px 24px var(--accent-glow);
+    }
+
+    .btn-secondary {
+      background: #1f2533;
+      color: #f8fafc;
+      border: 1px solid var(--border);
+    }
+
+    .btn-ghost {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      margin-top: 12px;
+    }
+
+    .tab-bar {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      background: var(--box);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 6px;
+      margin-bottom: 14px;
+    }
+
+    .tab-btn {
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+    }
+
+    .tab-btn.active {
+      background: linear-gradient(135deg, #f43f5e, #be123c);
+      color: #ffffff;
+      box-shadow: 0 6px 18px rgba(225, 29, 72, 0.35);
+    }
+
+    .tab-panel {
+      display: none;
+    }
+
+    .tab-panel.active {
+      display: block;
+    }
+
+    .toggle-card {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      background: linear-gradient(145deg, rgba(225, 29, 72, 0.08), var(--box));
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 13px 14px;
+      margin-bottom: 10px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .aim-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .aim-grid .toggle-card {
+      margin-bottom: 0;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    .aim-card-top {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .msg {
+      margin-top: 10px;
+      font-size: 13px;
+      min-height: 18px;
+    }
+
+    .msg.ok { color: var(--ok); }
+    .msg.err { color: var(--err); }
+
+    #dashboard {
+      display: none;
+    }
+
+    .info-box {
+      background: var(--box);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 14px;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .switch-btn {
+      width: auto;
+      padding: 6px 12px;
+      font-size: 12px;
+      border-radius: 8px;
+      background: #232938;
+      color: #cbd5e1;
+    }
+
+    .switch-btn.active {
+      background: var(--ok);
+      color: #052e16;
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div id="loginSection">
+      <div class="top-bar">
+        <h1 class="brand">SHAPA MODZ WIRE</h1>
+        <a
+          class="tg-circle"
+          href="https://t.me/tatuka11"
+          target="_blank"
+          rel="noopener noreferrer"
+          title="Купить ключ — @tatuka11"
+          aria-label="Telegram @tatuka11"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9.993 15.674 9.58 21.48c.593 0 .85-.255 1.16-.56l2.785-2.662 5.772 4.227c1.058.584 1.807.277 2.092-.976l3.79-17.766c.336-1.565-.566-2.177-1.595-1.794L1.335 9.67c-1.52.59-1.497 1.435-.258 1.816l5.69 1.775L19.98 4.95c.622-.412 1.188-.184.722.228L9.993 15.674z"/>
+          </svg>
+        </a>
+      </div>
+      <p class="sub">Введи ключ для входа в SHAPA MODZ WIRE.</p>
+      <input id="keyInput" type="text" placeholder="SHAPA-XXXX-XXXX" autocomplete="off" />
+      <button class="btn-primary" type="button" onclick="enterDashboard()">Activate / Войти</button>
+      <div id="loginMsg" class="msg"></div>
+    </div>
+
+    <div id="dashboard">
+      <div class="top-bar">
+        <h1 class="brand">SHAPA MODZ WIRE</h1>
+        <a
+          class="tg-circle"
+          href="https://t.me/tatuka11"
+          target="_blank"
+          rel="noopener noreferrer"
+          title="@tatuka11"
+          aria-label="Telegram @tatuka11"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9.993 15.674 9.58 21.48c.593 0 .85-.255 1.16-.56l2.785-2.662 5.772 4.227c1.058.584 1.807.277 2.092-.976l3.79-17.766c.336-1.565-.566-2.177-1.595-1.794L1.335 9.67c-1.52.59-1.497 1.435-.258 1.816l5.69 1.775L19.98 4.95c.622-.412 1.188-.184.722.228L9.993 15.674z"/>
+          </svg>
+        </a>
+      </div>
+
+      <div class="info-box" id="sessionInfo"></div>
+
+      <div class="grid-2">
+        <a id="happBtn" class="action-link btn-primary" href="#" target="_blank" rel="noopener noreferrer">ADD TO HAPP</a>
+        <button class="btn-secondary" type="button" onclick="copySampleConfig()">COPY CONFIG</button>
+      </div>
+
+      <div class="tab-bar" role="tablist" aria-label="Разделы">
+        <button id="tabBtnEsp" class="tab-btn active" type="button" role="tab" aria-selected="true" onclick="switchTab('esp')">
+          ESP
+        </button>
+        <button id="tabBtnAim" class="tab-btn" type="button" role="tab" aria-selected="false" onclick="switchTab('aim')">
+          AIM
+        </button>
+      </div>
+
+      <div id="panelEsp" class="tab-panel active">
+        <div class="toggle-card">
+          <span>ESP MOCO</span>
+          <button id="optEspMoco" class="switch-btn" type="button" onclick="toggleOption('optEspMoco', 'espMoco', 'ESP MOCO')">OFF</button>
+        </div>
+      </div>
+
+      <div id="panelAim" class="tab-panel">
+        <div class="aim-grid">
+          <div class="toggle-card">
+            <div class="aim-card-top">
+              <span>AIM NECK</span>
+            </div>
+            <button id="optAimNeck" class="switch-btn" type="button" onclick="toggleOption('optAimNeck', 'aimNeck', 'AIM NECK')">OFF</button>
+          </div>
+
+          <div class="toggle-card">
+            <div class="aim-card-top">
+              <span>AIM SILENT</span>
+            </div>
+            <button id="optAimSilent" class="switch-btn" type="button" onclick="toggleOption('optAimSilent', 'aimSilent', 'AIM SILENT')">OFF</button>
+          </div>
+
+          <div class="toggle-card">
+            <div class="aim-card-top">
+              <span>AIM BODY</span>
+            </div>
+            <button id="optAimBody" class="switch-btn" type="button" onclick="toggleOption('optAimBody', 'aimBody', 'AIM BODY')">OFF</button>
+          </div>
+
+          <div class="toggle-card">
+            <div class="aim-card-top">
+              <span>AIM HEAD</span>
+            </div>
+            <button id="optAimHead" class="switch-btn" type="button" onclick="toggleOption('optAimHead', 'aimHead', 'AIM HEAD')">OFF</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="dashMsg" class="msg"></div>
+      <button class="btn-ghost" type="button" onclick="logoutDashboard()">Выйти</button>
+    </div>
+  </main>
+
+  <script>
+    const KEY_REGEX = /^SHAPA-[A-Z0-9]{4}-[A-Z0-9]{4}$/;
+    const SUBSCRIPTION_PROFILE_NAME = "Shapa Modz";
+    const SUBSCRIPTION_SERVER_LABEL = "Shapa Modz - Europe";
+    // Төмендегі RAW_SUBSCRIPTION_URL орнына өзіңнің нақты жазылым сілтемеңді (https://...) қой
+    const RAW_SUBSCRIPTION_URL = "https://shapamz.github.io/shapa-modz-wire/";
+    const PLACEHOLDER_HAPP_URL = buildHappImportUrl(RAW_SUBSCRIPTION_URL, SUBSCRIPTION_PROFILE_NAME);
+    const PLACEHOLDER_CONFIG = `${SUBSCRIPTION_PROFILE_NAME} | ${SUBSCRIPTION_SERVER_LABEL}`;
+
+    // Бот/сервер API URL-ін қосқанда сайт кез келген кілтпен емес, тек базадағы кілтпен кіреді
+    const KEY_VERIFY_API_URL = "";
+
+    /**
+     * Happ қосымшасына жазылымды профиль атауымен бірге ашатын сілтеме құрастырады.
+     */
+    function buildHappImportUrl(subUrl, profileName) {
+      try {
+        const cleanUrl = String(subUrl || "").trim();
+        const safeName = encodeURIComponent(String(profileName || "Shapa Modz").trim());
+        if (!cleanUrl) {
+          return `happ://add/https%3A%2F%2Fexample.com?name=${safeName}`;
+        }
+        const encodedUrl = encodeURIComponent(cleanUrl);
+        return `happ://add/${encodedUrl}?name=${safeName}`;
+      } catch (e) {
+        return "happ://add/https%3A%2F%2Fexample.com?name=Shapa%20Modz";
+      }
+    }
+
+    const OPTION_DEFS = [
+      { btnId: "optEspMoco", prop: "espMoco", label: "ESP MOCO" },
+      { btnId: "optAimNeck", prop: "aimNeck", label: "AIM NECK" },
+      { btnId: "optAimSilent", prop: "aimSilent", label: "AIM SILENT" },
+      { btnId: "optAimBody", prop: "aimBody", label: "AIM BODY" },
+      { btnId: "optAimHead", prop: "aimHead", label: "AIM HEAD" }
+    ];
+
+    /**
+     * Загружает сохранённые состояния переключателей из localStorage.
+     */
+    function loadSavedSettings() {
+      try {
+        const raw = localStorage.getItem("shapa_settings_ru");
+        return raw ? JSON.parse(raw) : {};
+      } catch (e) {
+        return {};
+      }
+    }
+
+    /**
+     * Сохраняет состояние переключателей в localStorage.
+     */
+    function saveSettings(data) {
+      try {
+        localStorage.setItem("shapa_settings_ru", JSON.stringify(data));
+      } catch (e) {
+        // Игнорируем ошибку недоступного хранилища
+      }
+    }
+
+    /**
+     * Применяет сохранённые значения ON/OFF к кнопкам кабинета.
+     */
+    function applySavedFeatures() {
+      const saved = loadSavedSettings();
+      for (const item of OPTION_DEFS) {
+        const btn = document.getElementById(item.btnId);
+        if (!btn) continue;
+        const active = Boolean(saved[item.prop]);
+        btn.classList.toggle("active", active);
+        btn.textContent = active ? "ON" : "OFF";
+      }
+    }
+
+    /**
+     * Переключает активную вкладку (ESP или AIM).
+     */
+    function switchTab(tabName) {
+      const isEsp = tabName === "esp";
+      const btnEsp = document.getElementById("tabBtnEsp");
+      const btnAim = document.getElementById("tabBtnAim");
+      const panelEsp = document.getElementById("panelEsp");
+      const panelAim = document.getElementById("panelAim");
+
+      btnEsp.classList.toggle("active", isEsp);
+      btnAim.classList.toggle("active", !isEsp);
+      btnEsp.setAttribute("aria-selected", String(isEsp));
+      btnAim.setAttribute("aria-selected", String(!isEsp));
+
+      panelEsp.classList.toggle("active", isEsp);
+      panelAim.classList.toggle("active", !isEsp);
+    }
+
+    function openDashboardWithKey(keyVal, extraNote) {
+      document.getElementById("loginSection").style.display = "none";
+      document.getElementById("dashboard").style.display = "block";
+      const happBtnEl = document.getElementById("happBtn");
+      happBtnEl.href = PLACEHOLDER_HAPP_URL;
+      happBtnEl.removeAttribute("target");
+      happBtnEl.setAttribute("rel", "noopener noreferrer");
+      document.getElementById("sessionInfo").innerHTML =
+        `<b>Активный ключ:</b> ${keyVal}<br><b>Конфиг:</b> ${PLACEHOLDER_CONFIG}`;
+      switchTab("esp");
+      applySavedFeatures();
+      const dashMsgEl = document.getElementById("dashMsg");
+      dashMsgEl.className = "msg ok";
+      dashMsgEl.textContent = extraNote || "";
+    }
+
+    /**
+     * Проверяет формат ключа и сверяет его с серверным API (если указан KEY_VERIFY_API_URL).
+     */
+    async function enterDashboard() {
+      const inputEl = document.getElementById("keyInput");
+      const msgEl = document.getElementById("loginMsg");
+      const keyVal = inputEl.value.trim().toUpperCase();
+
+      msgEl.className = "msg";
+      if (!KEY_REGEX.test(keyVal)) {
+        msgEl.classList.add("err");
+        msgEl.textContent = "Неверный формат ключа. Пример: SHAPA-A1B2-C3D4";
+        return;
+      }
+
+      // GitHub Pages — статикалық хостинг, сондықтан нақты базадағы кілтті тексеру үшін
+      // сервер/API сілтемесін (KEY_VERIFY_API_URL) қосу қажет.
+      if (!KEY_VERIFY_API_URL) {
+        msgEl.classList.add("err");
+        msgEl.textContent =
+          "Сервер проверки ключей (KEY_VERIFY_API_URL) не подключён. Вход по любым ключам закрыт.";
+        return;
+      }
+
+      try {
+        msgEl.textContent = "Проверка ключа...";
+        const res = await fetch(KEY_VERIFY_API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ key: keyVal })
+        });
+        const data = await res.json();
+
+        if (!res.ok || !data.valid) {
+          msgEl.classList.add("err");
+          msgEl.textContent = data.message || "Ключ недействителен или срок истёк.";
+          return;
+        }
+
+        openDashboardWithKey(keyVal, data.message || "Ключ подтверждён.");
+      } catch (err) {
+        msgEl.classList.add("err");
+        msgEl.textContent = "Ошибка связи с сервером проверки ключей.";
+      }
+    }
+
+    /**
+     * Копирует текст конфига в буфер обмена.
+     */
+    function copySampleConfig() {
+      const msgEl = document.getElementById("dashMsg");
+      msgEl.className = "msg";
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = PLACEHOLDER_CONFIG;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+        msgEl.classList.add("ok");
+        msgEl.textContent = "Текст конфига скопирован.";
+      } catch (e) {
+        msgEl.classList.add("err");
+        msgEl.textContent = "Не удалось скопировать текст.";
+      }
+    }
+
+    /**
+     * Переключает конкретную опцию ON/OFF и сохраняет её.
+     */
+    function toggleOption(btnId, prop, title) {
+      const btn = document.getElementById(btnId);
+      if (!btn) return;
+      const isActive = btn.classList.toggle("active");
+      btn.textContent = isActive ? "ON" : "OFF";
+
+      const saved = loadSavedSettings();
+      saved[prop] = isActive;
+      saveSettings(saved);
+
+      const msgEl = document.getElementById("dashMsg");
+      msgEl.className = "msg ok";
+      msgEl.textContent = `${title}: ${isActive ? "включено" : "выключено"} (сохранено).`;
+    }
+
+    /**
+     * Выход из кабинета обратно к окну ввода ключа.
+     */
+    function logoutDashboard() {
+      document.getElementById("dashboard").style.display = "none";
+      document.getElementById("loginSection").style.display = "block";
+      document.getElementById("keyInput").value = "";
+      document.getElementById("loginMsg").textContent = "";
+    }
+  </script>
+</body>
+</html>
