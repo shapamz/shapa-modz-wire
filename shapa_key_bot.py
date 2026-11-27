@@ -1,0 +1,327 @@
+import os
+import re
+import secrets
+import sqlite3
+import string
+from datetime import datetime, timedelta, timezone
+from typing import Optional, Tuple
+
+import telebot
+from telebot import types
+
+# Токен мен админ ID орта айнымалыларынан оқылады (кодқа ашық жазбаңыз)
+BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
+ADMIN_ID_RAW = os.getenv("ADMIN_ID", "").strip()
+DB_PATH = os.getenv("KEYS_DB_PATH", "shapa_keys.db").strip()
+
+if not BOT_TOKEN:
+    raise ValueError("BOT_TOKEN орта айнымалысы орнатылмаған.")
+if not ADMIN_ID_RAW.isdigit():
+    raise ValueError("ADMIN_ID сандық мән болуы керек.")
+
+ADMIN_ID = int(ADMIN_ID_RAW)
+bot = telebot.TeleBot(BOT_TOKEN, parse_mode="HTML")
+
+KEY_PATTERN = re.compile(r"^SHAPA-[A-Z0-9]{4}-[A-Z0-9]{4}$")
+
+DURATIONS = {
+    "1d": ("1 күн", timedelta(days=1)),
+    "7d": ("7 күн", timedelta(days=7)),
+    "30d": ("1 ай", timedelta(days=30)),
+}
+
+
+def now_utc() -> datetime:
+    """Ағымдағы UTC уақытын қайтарады."""
+    return datetime.now(timezone.utc)
+
+
+def init_db() -> None:
+    """Дерекқор кестесін құрады (кілттер мен мерзімдер)."""
+    with sqlite3.connect(DB_PATH) as conn:
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS keys (
+                key_code TEXT PRIMARY KEY,
+                duration_label TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                expires_at TEXT NOT NULL,
+                is_revoked INTEGER NOT NULL DEFAULT 0,
+                bound_session TEXT DEFAULT NULL
+            )
+            """
+        )
+        conn.commit()
+
+
+def generate_unique_key() -> str:
+    """Бұрын базада кездеспеген SHAPA-XXXX-XXXX форматындағы кілт жасайды."""
+    alphabet = string.ascii_uppercase + string.digits
+    with sqlite3.connect(DB_PATH) as conn:
+        while True:
+            part1 = "".join(secrets.choice(alphabet) for _ in range(4))
+            part2 = "".join(secrets.choice(alphabet) for _ in range(4))
+            candidate = f"SHAPA-{part1}-{part2}"
+            row = conn.execute(
+                "SELECT 1 FROM keys WHERE key_code = ?", (candidate,)
+            ).fetchone()
+            if row is None:
+                return candidate
+
+
+def create_key_record(duration_key: str) -> Tuple[str, str, datetime]:
+    """Жаңа кілтті базаға мерзімімен бірге сақтайды."""
+    label, delta = DURATIONS[duration_key]
+    created = now_utc()
+    expires = created + delta
+    key_code = generate_unique_key()
+
+    with sqlite3.connect(DB_PATH) as conn:
+        conn.execute(
+            """
+            INSERT INTO keys (key_code, duration_label, created_at, expires_at, is_revoked)
+            VALUES (?, ?, ?, ?, 0)
+            """,
+            (key_code, label, created.isoformat(), expires.isoformat()),
+        )
+        conn.commit()
+
+    return key_code, label, expires
+
+
+def format_remaining(expires_at: datetime) -> str:
+    """Қалған уақытты күн мен сағатқа бөліп шығарады."""
+    diff = expires_at - now_utc()
+    total_seconds = int(diff.total_seconds())
+    if total_seconds <= 0:
+        return "0 күн 0 сағат (мерзімі аяқталған)"
+    days = total_seconds // 86400
+    hours = (total_seconds % 86400) // 3600
+    minutes = (total_seconds % 3600) // 60
+    return f"{days} күн {hours} сағат {minutes} мин"
+
+
+def verify_key_for_client(key_code: str) -> Tuple[bool, str, Optional[str]]:
+    """
+    Сайт/софт сұранысы үшін кілтті тексереді.
+    Тек базада бар, жойылмаған және мерзімі бітпеген кілттерді өткізеді.
+    """
+    normalized = key_code.strip().upper()
+    if not KEY_PATTERN.match(normalized):
+        return False, "Кілт форматы қате. Мысалы: SHAPA-A1B2-C3D4", None
+
+    try:
+        with sqlite3.connect(DB_PATH) as conn:
+            row = conn.execute(
+                """
+                SELECT duration_label, expires_at, is_revoked
+                FROM keys
+                WHERE key_code = ?
+                """,
+                (normalized,),
+            ).fetchone()
+
+        if row is None:
+            return False, "Бұл кілт базада жоқ (жарамсыз).", None
+
+        duration_label, expires_iso, is_revoked = row
+        if is_revoked:
+            return False, "Бұл кілт өшірілген немесе жойылған.", None
+
+        expires_dt = datetime.fromisoformat(expires_iso)
+        if now_utc() >= expires_dt:
+            return False, f"Кілттің мерзімі біткен ({duration_label}).", None
+
+        rem_text = format_remaining(expires_dt)
+        return True, f"Кілт белсенді ({duration_label}). Қалғаны: {rem_text}", expires_dt.isoformat()
+    except Exception:
+        return False, "Базаны тексеру кезінде қате шықты.", None
+
+
+def check_key_status(key_code: str) -> Tuple[bool, str]:
+    """Кілттің бар-жоғын, жойылмағанын және мерзімін тексереді."""
+    normalized = key_code.strip().upper()
+    if not KEY_PATTERN.match(normalized):
+        return False, "Кілт форматы қате. Мысалы: <code>SHAPA-A1B2-C3D4</code>"
+
+    with sqlite3.connect(DB_PATH) as conn:
+        row = conn.execute(
+            """
+            SELECT duration_label, expires_at, is_revoked
+            FROM keys
+            WHERE key_code = ?
+            """,
+            (normalized,),
+        ).fetchone()
+
+    if row is None:
+        return False, f"<code>{normalized}</code> кілті базадан табылмады."
+
+    duration_label, expires_iso, is_revoked = row
+    if is_revoked:
+        return False, f"<code>{normalized}</code> кілті жойылған (белсенді емес)."
+
+    expires_dt = datetime.fromisoformat(expires_iso)
+    if now_utc() >= expires_dt:
+        return (
+            False,
+            f"<code>{normalized}</code> кілтінің мерзімі аяқталған ({duration_label}).",
+        )
+
+    rem_text = format_remaining(expires_dt)
+    exp_str = expires_dt.strftime("%Y-%m-%d %H:%M UTC")
+    return (
+        True,
+        f"<b>Кілт белсенді:</b> <code>{normalized}</code>\n"
+        f"<b>Тариф:</b> {duration_label}\n"
+        f"<b>Қалған уақыт:</b> {rem_text}\n"
+        f"<b>Біту уақыты:</b> {exp_str}",
+    )
+
+
+def revoke_key(key_code: str) -> Tuple[bool, str]:
+    """Кілтті жояды (өшірілген деп белгілейді, әрі қарай істемейді)."""
+    normalized = key_code.strip().upper()
+    if not KEY_PATTERN.match(normalized):
+        return False, "Кілт форматы қате."
+
+    with sqlite3.connect(DB_PATH) as conn:
+        cur = conn.execute(
+            "UPDATE keys SET is_revoked = 1 WHERE key_code = ?",
+            (normalized,),
+        )
+        conn.commit()
+        if cur.rowcount == 0:
+            return False, f"<code>{normalized}</code> кілті табылмады."
+
+    return True, f"<code>{normalized}</code> кілті жойылды — енді ол жұмыс істемейді."
+
+
+def main_menu_keyboard() -> types.ReplyKeyboardMarkup:
+    """Басты басқару пернетақтасы (тек админге арналған)."""
+    kb = types.ReplyKeyboardMarkup(resize_keyboard=True)
+    kb.row(types.KeyboardButton("Key"))
+    kb.row(types.KeyboardButton("Тексеру"), types.KeyboardButton("Кілтті жою"))
+    return kb
+
+
+def duration_inline_keyboard() -> types.InlineKeyboardMarkup:
+    """Кілт мерзімін таңдау батырмалары."""
+    kb = types.InlineKeyboardMarkup()
+    kb.add(
+        types.InlineKeyboardButton("1 күн", callback_data="gen_key:1d"),
+        types.InlineKeyboardButton("7 күн", callback_data="gen_key:7d"),
+        types.InlineKeyboardButton("1 ай", callback_data="gen_key:30d"),
+    )
+    return kb
+
+
+def is_admin(message_or_call) -> bool:
+    """Тек белгіленген ADMIN_ID иесін өткізеді."""
+    user_id = (
+        message_or_call.from_user.id
+        if hasattr(message_or_call, "from_user")
+        else None
+    )
+    return user_id == ADMIN_ID
+
+
+# Қолданушының келесі күтілетін әрекеті ("check" немесе "revoke")
+pending_action: dict[int, Optional[str]] = {ADMIN_ID: None}
+
+
+@bot.message_handler(commands=["start"])
+def handle_start(message: types.Message) -> None:
+    if not is_admin(message):
+        return
+    pending_action[ADMIN_ID] = None
+    bot.send_message(
+        message.chat.id,
+        "Админ панелі дайын. Төмендегі батырмаларды қолдан:",
+        reply_markup=main_menu_keyboard(),
+    )
+
+
+@bot.message_handler(func=lambda m: is_admin(m) and m.text == "Key")
+def handle_key_button(message: types.Message) -> None:
+    pending_action[ADMIN_ID] = None
+    bot.send_message(
+        message.chat.id,
+        "Кілттің мерзімін таңда:",
+        reply_markup=duration_inline_keyboard(),
+    )
+
+
+@bot.message_handler(func=lambda m: is_admin(m) and m.text == "Тексеру")
+def handle_check_button(message: types.Message) -> None:
+    pending_action[ADMIN_ID] = "check"
+    bot.send_message(
+        message.chat.id,
+        "Тексеру үшін кілтті жібер (мысалы: <code>SHAPA-1234-ABCD</code>):",
+    )
+
+
+@bot.message_handler(func=lambda m: is_admin(m) and m.text == "Кілтті жою")
+def handle_revoke_button(message: types.Message) -> None:
+    pending_action[ADMIN_ID] = "revoke"
+    bot.send_message(
+        message.chat.id,
+        "Жою үшін кілтті жібер (мысалы: <code>SHAPA-1234-ABCD</code>):",
+    )
+
+
+@bot.callback_query_handler(func=lambda c: c.data and c.data.startswith("gen_key:"))
+def handle_duration_callback(call: types.CallbackQuery) -> None:
+    if not is_admin(call):
+        bot.answer_callback_query(call.id)
+        return
+
+    _, dur_key = call.data.split(":", 1)
+    if dur_key not in DURATIONS:
+        bot.answer_callback_query(call.id, "Қате таңдау")
+        return
+
+    try:
+        key_code, label, expires = create_key_record(dur_key)
+        exp_str = expires.strftime("%Y-%m-%d %H:%M UTC")
+        bot.answer_callback_query(call.id, "Кілт жасалды")
+        bot.send_message(
+            call.message.chat.id,
+            f"<b>Жаңа кілт дайын:</b>\n"
+            f"<code>{key_code}</code>\n"
+            f"<b>Мерзімі:</b> {label}\n"
+            f"<b>Біту уақыты:</b> {exp_str}",
+        )
+    except Exception:
+        bot.answer_callback_query(call.id, "Қате шықты")
+        bot.send_message(call.message.chat.id, "Кілтті жасау кезінде қате пайда болды.")
+
+
+@bot.message_handler(func=lambda m: is_admin(m) and bool(m.text))
+def handle_admin_text(message: types.Message) -> None:
+    action = pending_action.get(ADMIN_ID)
+    text_val = message.text.strip()
+
+    if action == "check":
+        pending_action[ADMIN_ID] = None
+        _, info = check_key_status(text_val)
+        bot.send_message(message.chat.id, info)
+    elif action == "revoke":
+        pending_action[ADMIN_ID] = None
+        _, info = revoke_key(text_val)
+        bot.send_message(message.chat.id, info)
+    else:
+        bot.send_message(
+            message.chat.id,
+            "Әрекетті таңда: <b>Key</b>, <b>Тексеру</b> немесе <b>Кілтті жою</b>.",
+            reply_markup=main_menu_keyboard(),
+        )
+
+
+def run_bot() -> None:
+    init_db()
+    bot.infinity_polling(skip_pending=True)
+
+
+if __name__ == "__main__":
+    run_bot()
