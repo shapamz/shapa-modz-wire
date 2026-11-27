@@ -14,7 +14,7 @@ from telebot import types
 # Токен мен админ ID орта айнымалыларынан оқылады (кодқа ашық жазбаңыз)
 BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
 ADMIN_ID_RAW = os.getenv("ADMIN_ID", "").strip()
-DB_PATH = os.getenv("KEYS_DB_PATH", "shapa_keys.db").strip()
+DB_PATH = os.getenv("KEYS_DB_PATH", "/tmp/shapa_keys.db").strip()
 API_HOST = os.getenv("API_HOST", "0.0.0.0").strip()
 API_PORT_RAW = os.getenv("PORT", os.getenv("API_PORT", "8000")).strip()
 
@@ -79,6 +79,7 @@ def api_verify_key():
 
 def start_api_server() -> None:
     """Кілт тексеру API серверін бөлек ағында іске қосады."""
+    print(f"[API] Starting key verification server on {API_HOST}:{API_PORT} using DB {DB_PATH}")
     app.run(host=API_HOST, port=API_PORT, debug=False, use_reloader=False)
 
 
@@ -89,6 +90,9 @@ def now_utc() -> datetime:
 
 def init_db() -> None:
     """Дерекқор кестесін құрады (кілттер мен мерзімдер)."""
+    db_dir = os.path.dirname(DB_PATH)
+    if db_dir:
+        os.makedirs(db_dir, exist_ok=True)
     with sqlite3.connect(DB_PATH) as conn:
         conn.execute(
             """
@@ -373,6 +377,7 @@ def run_bot() -> None:
     init_db()
     api_thread = Thread(target=start_api_server, daemon=True)
     api_thread.start()
+    print("[BOT] Starting Telegram polling loop...")
     bot.infinity_polling(skip_pending=True)
 
 
