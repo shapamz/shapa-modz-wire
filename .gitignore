@@ -1,0 +1,10 @@
+node_modules/
+.npm-cache/
+data/
+deploy/test-data/
+deploy/pgtest-data/
+deploy/xray-test
+deploy/test-client.json
+deploy/Dockerfile.localtest
+deploy/render-schema.json
+*.log

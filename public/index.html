@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080a11">
+  <meta name="description" content="SHAPA WIRE — панель подписок Happ VPN для Free Fire">
+  <title>SHAPA WIRE</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <div class="grid-bg"></div>
+  <main id="login" class="login-shell hidden">
+    <div class="brand-mark">SW<span>✦</span></div>
+    <p class="eyebrow">PRIVATE ACCESS / VPN PANEL</p>
+    <h1>SHAPA <span>WIRE</span></h1>
+    <p class="subtle">Управление конфигами Happ для Free Fire</p>
+    <form id="login-form" class="login-card">
+      <label for="key">КЛЮЧ ДОСТУПА</label>
+      <input id="key" type="password" autocomplete="current-password" required placeholder="Введите ключ панели">
+      <button class="primary" type="submit">ВОЙТИ <span>↗</span></button>
+      <p id="login-error" class="error" role="alert"></p>
+    </form>
+    <p class="login-foot">SHAPA WIRE <span>•</span> HAPP COMPATIBLE</p>
+  </main>
+
+  <div id="dashboard" class="app-shell hidden">
+    <aside class="sidebar">
+      <div class="side-brand"><div class="small-mark">SW</div><div>SHAPA <strong>WIRE</strong><small>CONTROL PANEL</small></div></div>
+      <nav><a class="active" href="#profiles">▦ <span>Конфиги</span></a><a href="#guide">◈ <span>Инструкция</span></a></nav>
+      <div class="side-bottom"><span class="status-dot"></span> Система работает<button id="logout" type="button">Выйти ↗</button></div>
+    </aside>
+    <div class="content">
+      <header><div class="mobile-brand">SHAPA <strong>WIRE</strong></div><span class="top-pill"><i></i> HAPP VPN PANEL</span></header>
+      <section id="profiles" class="hero"><div><p class="eyebrow">ПАНЕЛЬ УПРАВЛЕНИЯ / 01</p><h2>Ваши конфиги<span class="accent">.</span></h2><p>Добавьте ссылку на VPN сервер. SHAPA WIRE выдаст подписку Happ для Android или iPhone.</p></div><button id="new-profile" class="primary" type="button">+ СОЗДАТЬ КОНФИГ</button></section>
+      <section class="stat-row"><div><small>ВСЕГО КОНФИГОВ</small><strong id="profile-count">0</strong></div><div><small>ФОРМАТ</small><strong>HAPP</strong></div><div><small>ПЛАТФОРМЫ</small><strong>iOS / ANDROID</strong></div></section>
+      <section class="list-section"><div class="section-head"><h3>Активные профили</h3><span id="list-count">0 конфигов</span></div><div id="profiles-list" class="profiles-list"></div></section>
+      <section id="guide" class="guide"><p class="eyebrow">БЫСТРЫЙ СТАРТ / 02</p><h3>Подключение к Happ</h3><div class="steps"><div><b>01</b><strong>Добавьте сервер</strong><p>Вставьте действующую ссылку VLESS, VMess, Shadowsocks, Trojan, SOCKS или Hysteria2.</p></div><div><b>02</b><strong>Скопируйте подписку</strong><p>Скопируйте URL или откройте QR-код. В Happ нажмите «+» и добавьте подписку.</p></div><div><b>03</b><strong>Запустите Free Fire</strong><p>На Android подписка выбирает игру для VPN. На iPhone VPN работает для всего устройства.</p></div></div></section>
+      <footer>SHAPA WIRE © <span id="year"></span> <span>Сервер VPN предоставляется владельцем профиля.</span></footer>
+    </div>
+  </div>
+
+  <dialog id="editor"><form id="profile-form" method="dialog"><div class="dialog-head"><div><p class="eyebrow">SHAPA WIRE / CONFIG</p><h3 id="dialog-title">Новый конфиг</h3></div><button class="icon-button" id="close-dialog" type="button" aria-label="Закрыть">×</button></div><label for="name">НАЗВАНИЕ</label><input id="name" name="name" maxlength="60" required placeholder="Например, Free Fire EU"><label for="uri">ССЫЛКА VPN СЕРВЕРА</label><textarea id="uri" name="uri" rows="3" required placeholder="vless://...  или  ss://..."></textarea><p class="hint">Параметры сервера должны быть действительными. При запуске с Xray панель добавит серверный профиль автоматически.</p><label for="platform">ПЛАТФОРМА</label><select id="platform" name="platform"><option value="android">Android</option><option value="ios">iPhone / iOS</option></select><div id="game-field"><label for="packageId">ИГРА (ANDROID)</label><select id="packageId" name="packageId"><option value="com.dts.freefireth">Free Fire</option><option value="com.dts.freefiremax">Free Fire MAX</option></select></div><p id="platform-hint" class="hint"></p><p id="form-error" class="error" role="alert"></p><button class="primary wide" type="submit">СОХРАНИТЬ КОНФИГ <span>↗</span></button></form></dialog>
+  <dialog id="qr-dialog"><div class="dialog-head"><div><p class="eyebrow">HAPP / QR CODE</p><h3>Импорт подписки</h3></div><button class="icon-button" id="close-qr" type="button" aria-label="Закрыть">×</button></div><img id="qr-image" alt="QR-код подписки Happ"><p>Отсканируйте код в Happ для добавления подписки.</p></dialog>
+  <div id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
