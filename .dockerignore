@@ -2,6 +2,7 @@ node_modules
 data
 deploy/test-data
 .git
+.env
 .npm-cache
 test
 STATE.md
