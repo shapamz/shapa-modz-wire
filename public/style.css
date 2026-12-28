@@ -103,6 +103,8 @@ input:focus,textarea:focus,select:focus{border-color:#9d6ef3}
 .drip-config-actions .accent-button{display:grid;place-items:center;font-size:13px;min-height:48px}
 .drip-config-actions button,.drip-disconnect{border:1px solid #6b5191;background:#1b1626;color:#c6a4f7;padding:12px;font:700 12px 'Chakra Petch',sans-serif;letter-spacing:.08em}
 .drip-disconnect{margin-top:18px;color:#aaa2b8}
+.app.drip-only .region,.app.drip-only #version-open,.app.drip-only [data-page-link=home],.app.drip-only [data-page-link=account]{display:none}
+.app.drip-only .nav-item{width:100%}
 .drip-feature-row{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid #292631;padding:16px 0;font:700 14px 'Chakra Petch',sans-serif}
 .drip-feature-row:first-of-type{margin-top:17px}
 .drip-toggle{min-width:66px;border:1px solid #5d4b73;background:#24222c;color:#a9a5b0;padding:9px;font:700 12px 'Chakra Petch',sans-serif}

@@ -72,6 +72,11 @@ function currentSession(req) {
   return session;
 }
 function authorized(req) { return Boolean(currentSession(req)); }
+function failedLogin(ip, record) {
+  record.count++;
+  if (record.count >= 5) { record.until = Date.now() + 60_000; record.count = 0; }
+  attempts.set(ip, record);
+}
 async function bodyJson(req) {
   let body = '';
   for await (const chunk of req) {
@@ -144,7 +149,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/health' && method === 'GET') return reply(res, 200, { ok: true });
     if (url.pathname === '/api/me' && method === 'GET') {
       const session = currentSession(req);
-      return reply(res, 200, { authorized: Boolean(session), vpnEnabled: Boolean(process.env.VPN_UUID), expiresAt: process.env.LICENSE_EXPIRES_AT || null });
+      return reply(res, 200, { authorized: Boolean(session), role: session?.role || null, vpnEnabled: session?.role === 'admin' && Boolean(process.env.VPN_UUID), expiresAt: session?.role === 'drip' ? session.licenseExpiresAt : process.env.LICENSE_EXPIRES_AT || null });
     }
     if (url.pathname === '/api/login' && method === 'POST') {
       const ip = req.socket.remoteAddress || 'unknown';
@@ -153,16 +158,31 @@ const server = http.createServer(async (req, res) => {
       const { key } = await bodyJson(req);
       const candidate = hashKey(String(key || ''), store.salt);
       const good = timingSafeEqual(Buffer.from(candidate, 'hex'), Buffer.from(store.keyHash, 'hex'));
+      const session = { role: good ? 'admin' : 'drip', expires: Date.now() + 24 * 3600_000, createdAt: new Date().toISOString(), userAgent: String(req.headers['user-agent'] || 'Браузер').slice(0, 160) };
       if (!good) {
-        record.count++;
-        if (record.count >= 5) { record.until = Date.now() + 60_000; record.count = 0; }
-        attempts.set(ip, record);
-        return fail(res, 401, 'Неверный ключ');
+        if (!/^\d{6,32}$/.test(String(key || ''))) {
+          failedLogin(ip, record);
+          return fail(res, 401, 'Неверный ключ');
+        }
+        let dripState;
+        try { dripState = await dripBridge.connect(session, String(key)); }
+        catch (error) {
+          if (error.status === 401 || error.status === 400) failedLogin(ip, record);
+          throw error;
+        }
+        const licenseExpiry = Date.parse(dripState.me?.expires_at);
+        if (!Number.isFinite(licenseExpiry) || licenseExpiry <= Date.now()) {
+          failedLogin(ip, record);
+          return fail(res, 401, 'Срок действия ключа DripWire истёк');
+        }
+        session.licenseExpiresAt = dripState.me.expires_at;
+        session.expires = Math.min(session.expires, licenseExpiry);
       }
       attempts.delete(ip);
       const id = randomBytes(32).toString('hex');
-      sessions.set(id, { expires: Date.now() + 24 * 3600_000, createdAt: new Date().toISOString(), userAgent: String(req.headers['user-agent'] || 'Браузер').slice(0, 160) });
-      return reply(res, 200, { ok: true }, { 'set-cookie': `session=${id}; HttpOnly; SameSite=Strict; Path=/; Max-Age=86400${req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : ''}` });
+      sessions.set(id, session);
+      const maxAge = Math.max(1, Math.floor((session.expires - Date.now()) / 1000));
+      return reply(res, 200, { ok: true, role: session.role }, { 'set-cookie': `session=${id}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAge}${req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : ''}` });
     }
     if (url.pathname === '/api/logout' && method === 'POST') {
       sessions.delete(parseCookies(req).session);
@@ -182,6 +202,7 @@ const server = http.createServer(async (req, res) => {
       if (!authorized(req)) return fail(res, 401, 'Требуется вход');
       const session = currentSession(req);
       if (url.pathname === '/api/drip/connect' && method === 'POST') {
+        if (session.role !== 'admin') return fail(res, 403, 'Для смены ключа выйдите и войдите снова');
         const { key: dripKey } = await bodyJson(req);
         return reply(res, 200, await dripBridge.connect(session, dripKey));
       }
@@ -196,14 +217,17 @@ const server = http.createServer(async (req, res) => {
         return reply(res, 200, await dripBridge.features(session, await bodyJson(req)));
       }
       if (url.pathname === '/api/drip/disconnect' && method === 'POST') {
+        if (session.role !== 'admin') return fail(res, 403, 'Для выхода используйте кнопку «Выйти»');
         session.drip = null;
         return reply(res, 200, { connected: false });
       }
       if (url.pathname === '/api/sessions' && method === 'GET') {
+        if (session.role !== 'admin') return fail(res, 403, 'Доступ только для владельца SHAPA WIRE');
         const currentId = parseCookies(req).session;
         const active = [...sessions].filter(([, session]) => session.expires >= Date.now());
         return reply(res, 200, { sessions: active.map(([id, session]) => ({ current: id === currentId, createdAt: session.createdAt, expiresAt: new Date(session.expires).toISOString(), userAgent: session.userAgent })) });
       }
+      if (url.pathname.startsWith('/api/profiles') && session.role !== 'admin') return fail(res, 403, 'Доступ только для владельца SHAPA WIRE');
       if (url.pathname === '/api/profiles' && method === 'GET') {
         await seedVpnProfile(req);
         return reply(res, 200, { profiles: store.profiles.map(p => ({ ...publicProfile(p), subscriptionUrl: subscriptionUrl(req, p) })) });

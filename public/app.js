@@ -8,6 +8,7 @@ const state = {
   loginKey: null,
   revealKey: false,
   expiresAt: null,
+  role: null,
   drip: { connected: false }
 };
 const loginScreen = $('#login');
@@ -75,6 +76,7 @@ function renderKey() {
 }
 
 function showPage(name) {
+  if (state.role === 'drip') name = 'features';
   $$('.page').forEach(page => page.classList.toggle('hidden', page.dataset.page !== name));
   $$('.nav-item').forEach(button => button.classList.toggle('active', button.dataset.pageLink === name));
   if (name === 'account') loadSessions();
@@ -198,6 +200,8 @@ const dripFields = {
 
 function renderDrip() {
   const data = state.drip;
+  $('#drip-disconnect').classList.toggle('hidden', state.role === 'drip');
+  $('#drip-login-logout').classList.toggle('hidden', state.role !== 'drip');
   $('#drip-connect-form').classList.toggle('hidden', data.connected);
   $('#drip-connected').classList.toggle('hidden', !data.connected);
   $('#drip-feature-list').classList.toggle('hidden', !data.connected);
@@ -301,7 +305,16 @@ async function updateDrip(path, method, input) {
 async function showAuth(authorized, me = {}) {
   loginScreen.classList.toggle('hidden', authorized);
   app.classList.toggle('hidden', !authorized);
-  if (!authorized) return;
+  state.role = authorized ? me.role : null;
+  app.classList.toggle('drip-only', state.role === 'drip');
+  if (!authorized) {
+    state.drip = { connected: false };
+    return;
+  }
+  if (state.role === 'drip') {
+    showPage('features');
+    return;
+  }
   renderStatus(me);
   renderKey();
   showPage('home');
@@ -348,8 +361,8 @@ $('#login-form').addEventListener('submit', async event => {
   $('#login-error').textContent = '';
   const key = $('#key').value;
   try {
-    await api('/api/login', { method: 'POST', body: JSON.stringify({ key }) });
-    state.loginKey = key;
+    const result = await api('/api/login', { method: 'POST', body: JSON.stringify({ key }) });
+    state.loginKey = result.role === 'admin' ? key : null;
     $('#key').value = '';
     await showAuth(true, await api('/api/me'));
   } catch (error) {
@@ -357,7 +370,7 @@ $('#login-form').addEventListener('submit', async event => {
   }
 });
 
-$('#logout').addEventListener('click', async () => {
+async function logout() {
   try {
     await api('/api/logout', { method: 'POST' });
     state.loginKey = null;
@@ -366,7 +379,9 @@ $('#logout').addEventListener('click', async () => {
   } catch (error) {
     toast(error.message);
   }
-});
+}
+$('#logout').addEventListener('click', logout);
+$('#drip-login-logout').addEventListener('click', logout);
 
 $('#refresh-status').addEventListener('click', async () => {
   try {
