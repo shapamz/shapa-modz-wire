@@ -12,6 +12,11 @@ test('вход, подписка Happ, QR и отзыв ссылки', async () 
   assert.equal(login.status, 200);
   const cookie = login.headers.get('set-cookie').split(';')[0];
   const headers = { cookie, 'content-type': 'application/json' };
+  const sessionResponse = await fetch(base + '/api/sessions', { headers });
+  assert.equal(sessionResponse.status, 200);
+  const sessionData = await sessionResponse.json();
+  assert.equal(sessionData.sessions.length, 1);
+  assert.equal(sessionData.sessions[0].current, true);
   const create = await fetch(`${base}/api/profiles`, {
     method: 'POST', headers,
     body: JSON.stringify({ name: 'Тест', uri: 'vless://00000000-0000-0000-0000-000000000000@example.test:443#test', packageId: 'com.dts.freefiremax' })

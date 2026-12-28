@@ -62,13 +62,14 @@ function fail(res, status, message) { reply(res, status, { error: message }); }
 function parseCookies(req) {
   return Object.fromEntries((req.headers.cookie || '').split(';').map(x => x.trim().split('=').slice(0, 2)).filter(x => x.length === 2));
 }
-function authorized(req) {
+function currentSession(req) {
   const id = parseCookies(req).session;
   const session = id && sessions.get(id);
-  if (!session) return false;
-  if (session.expires < Date.now()) { sessions.delete(id); return false; }
-  return true;
+  if (!session) return null;
+  if (session.expires < Date.now()) { sessions.delete(id); return null; }
+  return session;
 }
+function authorized(req) { return Boolean(currentSession(req)); }
 async function bodyJson(req) {
   let body = '';
   for await (const chunk of req) {
@@ -139,7 +140,10 @@ const server = http.createServer(async (req, res) => {
     const method = req.method;
     if (method !== 'GET' && !sameOrigin(req)) return fail(res, 403, 'Запрос с другого сайта отклонён');
     if (url.pathname === '/api/health' && method === 'GET') return reply(res, 200, { ok: true });
-    if (url.pathname === '/api/me' && method === 'GET') return reply(res, 200, { authorized: authorized(req) });
+    if (url.pathname === '/api/me' && method === 'GET') {
+      const session = currentSession(req);
+      return reply(res, 200, { authorized: Boolean(session), vpnEnabled: Boolean(process.env.VPN_UUID), expiresAt: process.env.LICENSE_EXPIRES_AT || null });
+    }
     if (url.pathname === '/api/login' && method === 'POST') {
       const ip = req.socket.remoteAddress || 'unknown';
       const record = attempts.get(ip) || { count: 0, until: 0 };
@@ -155,7 +159,7 @@ const server = http.createServer(async (req, res) => {
       }
       attempts.delete(ip);
       const id = randomBytes(32).toString('hex');
-      sessions.set(id, { expires: Date.now() + 24 * 3600_000 });
+      sessions.set(id, { expires: Date.now() + 24 * 3600_000, createdAt: new Date().toISOString(), userAgent: String(req.headers['user-agent'] || 'Браузер').slice(0, 160) });
       return reply(res, 200, { ok: true }, { 'set-cookie': `session=${id}; HttpOnly; SameSite=Strict; Path=/; Max-Age=86400${req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : ''}` });
     }
     if (url.pathname === '/api/logout' && method === 'POST') {
@@ -174,6 +178,11 @@ const server = http.createServer(async (req, res) => {
     }
     if (url.pathname.startsWith('/api/')) {
       if (!authorized(req)) return fail(res, 401, 'Требуется вход');
+      if (url.pathname === '/api/sessions' && method === 'GET') {
+        const currentId = parseCookies(req).session;
+        const active = [...sessions].filter(([, session]) => session.expires >= Date.now());
+        return reply(res, 200, { sessions: active.map(([id, session]) => ({ current: id === currentId, createdAt: session.createdAt, expiresAt: new Date(session.expires).toISOString(), userAgent: session.userAgent })) });
+      }
       if (url.pathname === '/api/profiles' && method === 'GET') {
         await seedVpnProfile(req);
         return reply(res, 200, { profiles: store.profiles.map(p => ({ ...publicProfile(p), subscriptionUrl: subscriptionUrl(req, p) })) });
