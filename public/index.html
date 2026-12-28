@@ -66,7 +66,26 @@
 
       <section class="page hidden" id="features-page" data-page="features">
         <div class="page-heading"><span class="overline">FREE FIRE / SHAPA WIRE</span><h1>ФУНКЦИИ<span>.</span></h1></div>
-        <div class="feature-note cut">VPN конфиг передаёт сетевой трафик. Управление прицелом и игровым миром требует отдельного клиента игры.</div>
+        <article class="feature-card cut drip-card">
+          <div class="feature-head"><h2>DRIPWIRE · КУПЛЕННЫЙ КЛЮЧ</h2><span class="locked">ОТДЕЛЬНО</span></div>
+          <p>Управление настройками твоего ключа DripWire. Для этих функций используй конфиг DripWire в Happ; конфиг SHAPA WIRE остаётся отдельным VPN.</p>
+          <form id="drip-connect-form" class="drip-form">
+            <label for="drip-key">КЛЮЧ DRIPWIRE</label>
+            <input id="drip-key" type="password" inputmode="numeric" autocomplete="off" placeholder="Введите купленный ключ" required>
+            <button class="accent-button" type="submit">ПОДКЛЮЧИТЬ КЛЮЧ ↗</button>
+          </form>
+          <div id="drip-connected" class="hidden">
+            <p id="drip-expiry" class="drip-expiry"></p>
+            <label for="drip-variant">ВЕРСИЯ ИГРЫ</label>
+            <select id="drip-variant"><option value="">Выберите платформу</option></select>
+            <div class="drip-config-actions"><a id="drip-open-happ" class="accent-button" href="#">ОТКРЫТЬ В HAPP ↗</a><button id="drip-copy-sub" type="button">▣ КОПИЯ ССЫЛКИ</button></div>
+            <button id="drip-disconnect" class="drip-disconnect" type="button">ОТКЛЮЧИТЬ КЛЮЧ</button>
+          </div>
+          <p id="drip-error" class="error" role="alert"></p>
+        </article>
+        <div id="drip-feature-list" class="hidden"></div>
+        <div id="local-feature-demo">
+        <div class="feature-note cut">Свой VPN SHAPA WIRE передаёт сетевой трафик. Для игровых функций нужен соответствующий клиент или сервис DripWire.</div>
         <div class="feature-tabs"><button class="selected" type="button">⌖ COMBAT</button><button type="button" disabled>▦ OTHERS 🔒</button></div>
         <article class="feature-card cut">
           <div class="feature-head"><h2>AIMBOT</h2><span class="locked">НЕТ КЛИЕНТА</span></div>
@@ -75,6 +94,7 @@
         </article>
         <article class="feature-card cut"><div class="feature-head"><h2>AIM FREEZE</h2><span class="locked">НЕТ КЛИЕНТА</span></div><p>Для работы требуется приложение, которое выполняет эту функцию в игре.</p><div class="feature-row"><span>FIRE</span><span class="switch-off" aria-hidden="true"></span></div><div class="feature-row"><span>SCOPE</span><span class="switch-off" aria-hidden="true"></span></div></article>
         <article class="feature-card cut"><div class="feature-head"><h2>GHOST / ESP</h2><span class="locked">НЕТ КЛИЕНТА</span></div><p>Эти функции не реализуются конфигурацией Happ VPN.</p></article>
+        </div>
       </section>
 
       <section class="page hidden" id="account-page" data-page="account">

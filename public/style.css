@@ -94,6 +94,21 @@ input:focus,textarea:focus,select:focus{border-color:#9d6ef3}
 .feature-head h2{font:700 25px 'Chakra Petch',sans-serif;letter-spacing:.1em;margin:0}
 .locked{color:#a97ef0;background:#281f38;padding:8px 10px;font:700 10px 'Chakra Petch',sans-serif;letter-spacing:.1em}
 .feature-card>p{color:#777384;line-height:1.65;font-size:14px;max-width:550px}
+.drip-card{border-color:#6a4b99}
+.drip-form{display:grid;gap:12px;margin-top:22px}
+.drip-form .accent-button{width:100%}
+.drip-expiry{color:#bd9aff!important;font:600 14px 'Chakra Petch',sans-serif}
+#drip-connected label{display:block;margin:18px 0 9px}
+.drip-config-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
+.drip-config-actions .accent-button{display:grid;place-items:center;font-size:13px;min-height:48px}
+.drip-config-actions button,.drip-disconnect{border:1px solid #6b5191;background:#1b1626;color:#c6a4f7;padding:12px;font:700 12px 'Chakra Petch',sans-serif;letter-spacing:.08em}
+.drip-disconnect{margin-top:18px;color:#aaa2b8}
+.drip-feature-row{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid #292631;padding:16px 0;font:700 14px 'Chakra Petch',sans-serif}
+.drip-feature-row:first-of-type{margin-top:17px}
+.drip-toggle{min-width:66px;border:1px solid #5d4b73;background:#24222c;color:#a9a5b0;padding:9px;font:700 12px 'Chakra Petch',sans-serif}
+.drip-toggle.on{border-color:#9b71e9;background:#6e42bd;color:#fff}
+#drip-feature-list .feature-card>label{display:block;margin:16px 0 8px}
+#drip-aim-height{accent-color:#9567e9;padding:0}
 .aim-preview{border-top:1px solid #282530;margin-top:22px;padding:22px 0 8px;opacity:.55}
 .aim-caption{display:flex;align-items:baseline;gap:15px;color:#a57dea}
 .aim-caption strong{font:700 40px 'Chakra Petch',sans-serif}
@@ -145,5 +160,6 @@ dialog::backdrop{background:#000c;backdrop-filter:blur(4px)}
  .install-button{font-size:16px}.platform{font-size:12px}.section-heading h2{font-size:28px}.section-heading button{font-size:10px;padding:11px 8px}
  .profile-card{flex-wrap:wrap;padding:15px}.profile-actions{width:100%}.feature-card{padding:20px}.feature-head h2{font-size:20px}.locked{font-size:8px}.feature-tabs button{font-size:14px}
  .session-card{padding:17px}.session-card strong{font-size:14px}.session-card mark{font-size:8px}.modal{padding:20px}
+ .drip-config-actions{grid-template-columns:1fr}.drip-card .feature-head{align-items:start}.drip-card .feature-head h2{font-size:17px}
 }
 @media(max-width:370px){.region span{display:none}.brand strong{font-size:15px}.facts strong{font-size:9px}.card-top{letter-spacing:.08em}}

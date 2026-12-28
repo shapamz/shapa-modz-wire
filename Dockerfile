@@ -5,7 +5,7 @@ WORKDIR /app
 COPY --from=xray /usr/local/bin/xray /usr/local/bin/xray
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
-COPY server.js ./
+COPY server.js dripwire.js ./
 COPY public ./public
 ENV NODE_ENV=production
 ENV DATA_DIR=/data

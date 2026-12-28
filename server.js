@@ -7,6 +7,7 @@ import { spawn } from 'node:child_process';
 import net from 'node:net';
 import QRCode from 'qrcode';
 import pg from 'pg';
+import { DripBridge } from './dripwire.js';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const dataDir = process.env.DATA_DIR || path.join(root, 'data');
@@ -17,6 +18,7 @@ const port = Number(process.env.PORT || 3000);
 const host = process.env.HOST || '0.0.0.0';
 const sessions = new Map();
 const attempts = new Map();
+const dripBridge = new DripBridge();
 const MAX_BODY = 16 * 1024;
 const packages = ['com.dts.freefireth', 'com.dts.freefiremax'];
 const pool = process.env.DATABASE_URL ? new pg.Pool({ connectionString: process.env.DATABASE_URL }) : null;
@@ -178,6 +180,25 @@ const server = http.createServer(async (req, res) => {
     }
     if (url.pathname.startsWith('/api/')) {
       if (!authorized(req)) return fail(res, 401, 'Требуется вход');
+      const session = currentSession(req);
+      if (url.pathname === '/api/drip/connect' && method === 'POST') {
+        const { key: dripKey } = await bodyJson(req);
+        return reply(res, 200, await dripBridge.connect(session, dripKey));
+      }
+      if (url.pathname === '/api/drip/state' && method === 'GET') {
+        return reply(res, 200, await dripBridge.state(session));
+      }
+      if (url.pathname === '/api/drip/variant' && method === 'PUT') {
+        const { variant } = await bodyJson(req);
+        return reply(res, 200, await dripBridge.variant(session, variant));
+      }
+      if (url.pathname === '/api/drip/features' && method === 'PUT') {
+        return reply(res, 200, await dripBridge.features(session, await bodyJson(req)));
+      }
+      if (url.pathname === '/api/drip/disconnect' && method === 'POST') {
+        session.drip = null;
+        return reply(res, 200, { connected: false });
+      }
       if (url.pathname === '/api/sessions' && method === 'GET') {
         const currentId = parseCookies(req).session;
         const active = [...sessions].filter(([, session]) => session.expires >= Date.now());

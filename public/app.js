@@ -7,7 +7,8 @@ const state = {
   activeConfig: null,
   loginKey: null,
   revealKey: false,
-  expiresAt: null
+  expiresAt: null,
+  drip: { connected: false }
 };
 const loginScreen = $('#login');
 const app = $('#app');
@@ -77,6 +78,7 @@ function showPage(name) {
   $$('.page').forEach(page => page.classList.toggle('hidden', page.dataset.page !== name));
   $$('.nav-item').forEach(button => button.classList.toggle('active', button.dataset.pageLink === name));
   if (name === 'account') loadSessions();
+  if (name === 'features') loadDripState();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -181,6 +183,118 @@ async function loadSessions() {
     }
   } catch (error) {
     toast(error.message);
+  }
+}
+
+const dripLabels = {
+  aimbot: 'AIMBOT', aim_freeze: 'AIM FREEZE', ghost: 'GHOST',
+  awm: 'AWM', moco: 'MOCO', blood_line: 'BLOOD LINE', skins: 'ЗАМЕНА СКИНОВ'
+};
+const dripFields = {
+  aimbot: [['aimbot', 'Включить Aimbot']],
+  aim_freeze: [['freeze_fire', 'Заморозка при стрельбе'], ['freeze_scope', 'Заморозка при прицеливании']],
+  ghost: [['ghost', 'Ghost']]
+};
+
+function renderDrip() {
+  const data = state.drip;
+  $('#drip-connect-form').classList.toggle('hidden', data.connected);
+  $('#drip-connected').classList.toggle('hidden', !data.connected);
+  $('#drip-feature-list').classList.toggle('hidden', !data.connected);
+  $('#local-feature-demo').classList.toggle('hidden', data.connected);
+  if (!data.connected) return;
+  const expiry = new Date(data.me.expires_at);
+  $('#drip-expiry').textContent = Number.isNaN(expiry.getTime())
+    ? 'Ключ DripWire подключён'
+    : 'Ключ DripWire действует до ' + expiry.toLocaleString('ru-RU');
+  const select = $('#drip-variant');
+  select.replaceChildren(new Option('Выберите платформу', ''));
+  for (const variant of data.variants.variants || []) {
+    select.add(new Option('Free Fire / ' + variant.platform + (variant.maintenance ? ' · недоступно' : ''), variant.id));
+  }
+  select.value = data.variants.selected || '';
+  const link = data.config?.deep_link || '';
+  $('#drip-open-happ').href = link.startsWith('happ://') ? link : '#';
+  $('#drip-open-happ').classList.toggle('hidden', !link.startsWith('happ://'));
+  $('#drip-copy-sub').disabled = !data.config?.sub_url;
+  const list = $('#drip-feature-list');
+  list.replaceChildren();
+  const selected = data.variants.variants?.find(item => item.id === data.variants.selected);
+  if (!selected) {
+    const note = document.createElement('div');
+    note.className = 'feature-note cut';
+    note.textContent = 'Выберите Android или iPhone, чтобы увидеть доступные функции ключа.';
+    list.append(note);
+    return;
+  }
+  for (const [group, label] of Object.entries(dripLabels)) {
+    const allowed = selected.allowed?.includes(group) && !selected.maintenance;
+    const card = document.createElement('article');
+    card.className = 'feature-card cut';
+    const head = document.createElement('div');
+    head.className = 'feature-head';
+    const title = document.createElement('h2');
+    title.textContent = label;
+    const badge = document.createElement('span');
+    badge.className = 'locked';
+    badge.textContent = allowed ? 'DRIPWIRE' : 'НЕДОСТУПНО ПО КЛЮЧУ';
+    head.append(title, badge);
+    card.append(head);
+    if (allowed) {
+      for (const [field, fieldLabel] of dripFields[group] || []) {
+        const row = document.createElement('div');
+        row.className = 'drip-feature-row';
+        const name = document.createElement('span');
+        name.textContent = fieldLabel;
+        const toggle = document.createElement('button');
+        toggle.type = 'button';
+        toggle.dataset.dripField = field;
+        toggle.dataset.dripValue = data.features[field] ? '0' : '1';
+        toggle.setAttribute('role', 'switch');
+        toggle.setAttribute('aria-checked', String(Boolean(data.features[field])));
+        toggle.className = 'drip-toggle' + (data.features[field] ? ' on' : '');
+        toggle.textContent = data.features[field] ? 'ВКЛ' : 'ВЫКЛ';
+        row.append(name, toggle);
+        card.append(row);
+      }
+      if (group === 'aimbot') {
+        const label = document.createElement('label');
+        label.htmlFor = 'drip-aim-height';
+        label.textContent = 'Высота прицела: ' + (data.features.aim_height ?? 90) + '%';
+        const range = document.createElement('input');
+        range.type = 'range';
+        range.id = 'drip-aim-height';
+        range.min = '40'; range.max = '90'; range.step = '1';
+        range.value = String(data.features.aim_height ?? 90);
+        card.append(label, range);
+      }
+    } else {
+      const note = document.createElement('p');
+      note.textContent = 'DripWire не разрешает эту группу для выбранной версии.';
+      card.append(note);
+    }
+    list.append(card);
+  }
+}
+
+async function loadDripState() {
+  try {
+    state.drip = await api('/api/drip/state');
+    $('#drip-error').textContent = '';
+  } catch (error) {
+    $('#drip-error').textContent = error.message;
+  }
+  renderDrip();
+}
+
+async function updateDrip(path, method, input) {
+  $('#drip-error').textContent = '';
+  try {
+    state.drip = await api(path, { method, body: JSON.stringify(input) });
+    renderDrip();
+    toast('Настройки DripWire сохранены');
+  } catch (error) {
+    $('#drip-error').textContent = error.message;
   }
 }
 
@@ -291,6 +405,38 @@ $('#copy-config').addEventListener('click', async () => {
 $('#new-profile').addEventListener('click', () => openEditor());
 $('#close-dialog').addEventListener('click', () => editor.close());
 $('#platform').addEventListener('change', updatePlatformHint);
+
+$('#drip-connect-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const key = $('#drip-key').value.trim();
+  await updateDrip('/api/drip/connect', 'POST', { key });
+  if (state.drip.connected) $('#drip-key').value = '';
+});
+$('#drip-variant').addEventListener('change', async event => {
+  if (event.target.value) await updateDrip('/api/drip/variant', 'PUT', { variant: event.target.value });
+});
+$('#drip-feature-list').addEventListener('click', async event => {
+  const toggle = event.target.closest('[data-drip-field]');
+  if (toggle) await updateDrip('/api/drip/features', 'PUT', { [toggle.dataset.dripField]: Number(toggle.dataset.dripValue) });
+});
+$('#drip-feature-list').addEventListener('change', async event => {
+  if (event.target.id === 'drip-aim-height') {
+    await updateDrip('/api/drip/features', 'PUT', { aim_height: Number(event.target.value) });
+  }
+});
+$('#drip-copy-sub').addEventListener('click', async () => {
+  try {
+    await copyText(state.drip.config.sub_url);
+    toast('Ссылка DripWire скопирована');
+  } catch (error) { toast(error.message); }
+});
+$('#drip-disconnect').addEventListener('click', async () => {
+  try {
+    state.drip = await api('/api/drip/disconnect', { method: 'POST' });
+    renderDrip();
+    toast('Ключ отключён от этой панели');
+  } catch (error) { $('#drip-error').textContent = error.message; }
+});
 
 $('#profile-form').addEventListener('submit', async event => {
   event.preventDefault();
