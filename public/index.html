@@ -1,24 +1,26 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#08080d">
-  <meta name="description" content="SHAPA WIRE — подписки Happ VPN для Free Fire">
+  <meta name="description" content="SHAPA WIRE configuration and features for Free Fire">
   <title>SHAPA WIRE</title>
   <link rel="stylesheet" href="/style.css">
   <script src="/app.js" defer></script>
+  <link rel="icon" type="image/png" href="/avatar.png">
+  <link rel="apple-touch-icon" href="/avatar.png">
 </head>
 <body>
   <main id="login" class="login-screen hidden">
-    <div class="login-logo">SW<span>✦</span></div>
-    <p class="overline">PRIVATE ACCESS / HAPP VPN</p>
+    <img class="login-avatar" src="/avatar.png" alt="SHAPA iOS">
+    <p class="overline">FREE FIRE / HAPP PROXY</p>
     <h1>SHAPA <em>WIRE</em></h1>
-    <p class="muted">Вход по ключу SHAPA WIRE или действующему ключу DripWire</p>
+    <p class="muted">Configuration and features panel</p>
     <form id="login-form" class="login-panel cut">
-      <label for="key">КЛЮЧ ДОСТУПА</label>
-      <input id="key" type="password" autocomplete="current-password" required placeholder="Ключ SHAPA WIRE или DripWire">
-      <button class="accent-button" type="submit">ВОЙТИ <span>↗</span></button>
+      <label for="key">ACCESS KEY</label>
+      <input id="key" type="password" autocomplete="current-password" required placeholder="Enter your access key">
+      <button class="accent-button" type="submit">SIGN IN</button>
       <p id="login-error" class="error" role="alert"></p>
     </form>
   </main>
@@ -26,113 +28,119 @@
   <div id="app" class="app hidden">
     <div class="shell">
       <header class="topbar">
-        <div class="brand"><div class="brand-icon">SW</div><strong>SHAPA<br>WIRE</strong></div>
+        <div class="brand"><img class="brand-icon" src="/avatar.png" alt="SHAPA iOS"><strong>SHAPA<br>WIRE</strong></div>
         <div class="top-actions">
-          <span class="region cut">◉ <span>US WEST</span></span>
-          <button id="version-open" class="header-button cut" type="button" aria-label="Выбрать версию">FREE FIRE ▾</button>
-          <span class="header-button cut language">◎ RU</span>
+          <span class="region region-static cut"><span>US WEST</span></span>
+          <select id="region-selector" class="region cut hidden" aria-label="Region"></select>
+          <button id="version-open" class="header-button cut" type="button" aria-label="Choose version">FREE FIRE</button>
+          <button id="menu-open" class="header-button cut menu-button" type="button" aria-label="Menu">MENU</button>
         </div>
       </header>
 
       <section class="page" id="home-page" data-page="home">
         <div class="time-card cut">
-          <div class="card-top"><span>СТАТУС ДОСТУПА</span><button id="refresh-status" type="button">ОБНОВИТЬ ↻</button></div>
-          <div class="time-value" id="time-left">БЕЗ СРОКА</div>
+          <div class="card-top"><span>TIME LEFT</span><button id="refresh-status" type="button">REFRESH</button></div>
+          <div class="time-value" id="time-left">NO EXPIRY</div>
           <div class="time-stripes" aria-hidden="true"></div>
         </div>
         <div class="key-card cut">
-          <div class="section-label">КЛЮЧ</div>
+          <div class="section-label">KEY</div>
           <strong id="key-display">••••••••••••</strong>
-          <div class="key-actions"><button id="show-key" type="button" aria-label="Показать ключ">◉</button><button id="copy-key" type="button">▣ КОПИЯ</button></div>
+          <div class="key-actions"><button id="show-key" type="button" aria-label="Show key">SHOW</button><button id="copy-key" type="button">COPY</button></div>
         </div>
         <div class="facts">
-          <div class="cut"><small>АКТИВАЦИЯ</small><strong id="activated">АКТИВЕН</strong></div>
-          <div class="cut"><small>ИСТЕКАЕТ</small><strong id="expires">БЕЗ СРОКА</strong></div>
-          <div class="cut"><small>СЕССИИ</small><strong id="device-count">—</strong></div>
+          <div class="cut"><small>ACTIVATED</small><strong id="activated">ACTIVE</strong></div>
+          <div class="cut"><small>EXPIRES</small><strong id="expires">NO EXPIRY</strong></div>
+          <div class="cut"><small>DEVICE</small><strong id="device-count">0</strong></div>
         </div>
         <article class="connect-card cut">
-          <div class="connect-head"><div class="happ-icon">H</div><div><h2>Happ VPN</h2><p>Для подключения к SHAPA WIRE</p></div></div>
-          <button id="install-config" class="accent-button install-button" type="button">УСТАНОВИТЬ КОНФИГ <span>↗</span></button>
-          <p class="card-help">Откроем QR и ссылку подписки для выбранной платформы.</p>
-          <div class="platform-switch" role="group" aria-label="Платформа">
-            <button class="platform active" data-platform="android" type="button">⌁ ANDROID</button>
-            <button class="platform" data-platform="ios" type="button">✦ IPHONE</button>
+          <div class="connect-head"><div class="happ-icon">H</div><div><h2>HappProxy</h2><p>Required to connect</p></div></div>
+          <button id="install-config" class="accent-button install-button" type="button">INSTALL CONFIG</button>
+          <p class="card-help">Opens the subscription link and QR code for HappProxy.</p>
+          <div class="platform-switch" role="group" aria-label="Platform">
+            <button class="platform active" data-platform="android" type="button">ANDROID</button>
+            <button class="platform" data-platform="ios" type="button">IPHONE</button>
           </div>
         </article>
-        <div class="section-heading"><div><span class="overline">ВАШИ ПОДПИСКИ</span><h2>Конфиги<span>.</span></h2></div><button id="new-profile" type="button">+ ДОБАВИТЬ</button></div>
+        <div class="admin-profiles"><div class="section-heading"><div><span class="overline">YOUR SUBSCRIPTIONS</span><h2>Configs<span>.</span></h2></div><button id="new-profile" type="button">ADD</button></div>
         <div id="profiles-list" class="profiles-list"></div>
-        <p class="footnote">Android: Free Fire через VPN. iPhone: VPN для всего устройства.</p>
+        <p class="footnote">Android routes Free Fire through VPN. iPhone routes the device through VPN.</p></div>
       </section>
 
       <section class="page hidden" id="features-page" data-page="features">
-        <div class="page-heading"><span class="overline">FREE FIRE / SHAPA WIRE</span><h1>ФУНКЦИИ<span>.</span></h1></div>
+        <div class="page-heading"><span class="overline">FREE FIRE / SHAPA WIRE</span><h1>FEATURES<span>.</span></h1></div>
         <article class="feature-card cut drip-card">
-          <div class="feature-head"><h2>DRIPWIRE · КУПЛЕННЫЙ КЛЮЧ</h2><span class="locked">ОТДЕЛЬНО</span></div>
-          <p>Управление настройками твоего ключа DripWire. Для этих функций используй конфиг DripWire в Happ; конфиг SHAPA WIRE остаётся отдельным VPN.</p>
+          <div class="feature-head"><h2>SETTINGS</h2><span class="locked">FREE FIRE</span></div>
+          <p>Choose your game version and adjust the available features. Install the config from Home to connect.</p>
           <form id="drip-connect-form" class="drip-form">
-            <label for="drip-key">КЛЮЧ DRIPWIRE</label>
-            <input id="drip-key" type="password" inputmode="numeric" autocomplete="off" placeholder="Введите купленный ключ" required>
-            <button class="accent-button" type="submit">ПОДКЛЮЧИТЬ КЛЮЧ ↗</button>
+            <label for="drip-key">ACCESS KEY</label>
+            <input id="drip-key" type="password" inputmode="numeric" autocomplete="off" placeholder="Enter your access key" required>
+            <button class="accent-button" type="submit">CONNECT KEY</button>
           </form>
           <div id="drip-connected" class="hidden">
             <p id="drip-expiry" class="drip-expiry"></p>
-            <label for="drip-variant">ВЕРСИЯ ИГРЫ</label>
-            <select id="drip-variant"><option value="">Выберите платформу</option></select>
-            <div class="drip-config-actions"><a id="drip-open-happ" class="accent-button" href="#">ОТКРЫТЬ В HAPP ↗</a><button id="drip-copy-sub" type="button">▣ КОПИЯ ССЫЛКИ</button></div>
-            <button id="drip-disconnect" class="drip-disconnect" type="button">ОТКЛЮЧИТЬ КЛЮЧ</button>
-            <button id="drip-login-logout" class="drip-disconnect hidden" type="button">↪ ВЫЙТИ</button>
+            <label for="drip-variant">GAME VERSION</label>
+            <select id="drip-variant"><option value="">Choose a platform</option></select>
+            <div class="drip-config-actions"><a id="drip-open-happ" class="accent-button" href="#">OPEN IN HAPP</a><button id="drip-copy-sub" type="button">COPY LINK</button></div>
+            <button id="drip-disconnect" class="drip-disconnect" type="button">CHANGE FEATURE KEY</button>
+            <button id="drip-login-logout" class="drip-disconnect hidden" type="button">LOG OUT</button>
           </div>
           <p id="drip-error" class="error" role="alert"></p>
         </article>
+        <div id="drip-tabs" class="feature-tabs hidden"><button class="selected" type="button">COMBAT</button><button type="button" disabled>OTHERS</button></div>
         <div id="drip-feature-list" class="hidden"></div>
         <div id="local-feature-demo">
-        <div class="feature-note cut">Свой VPN SHAPA WIRE передаёт сетевой трафик. Для игровых функций нужен соответствующий клиент или сервис DripWire.</div>
-        <div class="feature-tabs"><button class="selected" type="button">⌖ COMBAT</button><button type="button" disabled>▦ OTHERS 🔒</button></div>
+        <div class="feature-note cut">Sign in with an active key and install its HappProxy configuration to use available features.</div>
+        <div class="feature-tabs"><button class="selected" type="button">COMBAT</button><button type="button" disabled>OTHERS</button></div>
         <article class="feature-card cut">
-          <div class="feature-head"><h2>AIMBOT</h2><span class="locked">НЕТ КЛИЕНТА</span></div>
-          <p>Параметр прицеливания из показанного интерфейса. Через VPN не включается.</p>
-          <div class="aim-preview"><div class="aim-caption"><strong>90%</strong><span>Шея</span><small>Высота прицела</small></div><div class="aim-grid"><span>100% — Голова</span><span>90% — Шея</span><span>73% — Плечи</span><span>50% — Грудь</span><span>0% — Корпус</span></div></div>
+          <div class="feature-head"><h2>AIMBOT</h2><span class="locked">CLIENT REQUIRED</span></div>
+          <p>Aiming settings are available for supported game versions with an active key.</p>
+          <div class="aim-preview"><div class="aim-caption"><strong>90%</strong><span>Neck</span><small>Aim height</small></div><div class="aim-grid"><span>100% — Head</span><span>90% — Neck</span><span>73% — Shoulder</span><span>50% — Chest</span><span>0% — Pelvis</span></div></div>
         </article>
-        <article class="feature-card cut"><div class="feature-head"><h2>AIM FREEZE</h2><span class="locked">НЕТ КЛИЕНТА</span></div><p>Для работы требуется приложение, которое выполняет эту функцию в игре.</p><div class="feature-row"><span>FIRE</span><span class="switch-off" aria-hidden="true"></span></div><div class="feature-row"><span>SCOPE</span><span class="switch-off" aria-hidden="true"></span></div></article>
-        <article class="feature-card cut"><div class="feature-head"><h2>GHOST / ESP</h2><span class="locked">НЕТ КЛИЕНТА</span></div><p>Эти функции не реализуются конфигурацией Happ VPN.</p></article>
+        <article class="feature-card cut"><div class="feature-head"><h2>AIM FREEZE</h2><span class="locked">CLIENT REQUIRED</span></div><p>Available when the selected game version supports it.</p><div class="feature-row"><span>FIRE</span><span class="switch-off" aria-hidden="true"></span></div><div class="feature-row"><span>SCOPE</span><span class="switch-off" aria-hidden="true"></span></div></article>
+        <article class="feature-card cut"><div class="feature-head"><h2>GHOST / ESP</h2><span class="locked">CLIENT REQUIRED</span></div><p>Availability depends on the selected version.</p></article>
         </div>
       </section>
 
       <section class="page hidden" id="account-page" data-page="account">
-        <div class="page-heading"><span class="overline">ДОСТУП / УСТРОЙСТВА</span><h1>АККАУНТ<span>.</span></h1></div>
-        <div class="section-heading"><div><span class="overline">АКТИВНЫЕ СЕССИИ</span></div><strong id="session-count">0</strong></div>
+        <div class="page-heading"><span class="overline">ACCESS / DEVICES</span><h1>ACCOUNT<span>.</span></h1></div>
+        <div class="section-heading"><div><span class="overline">ACTIVE SESSIONS</span></div><strong id="session-count">0</strong></div>
         <div id="session-list" class="session-list"></div>
-        <button id="logout" class="logout-button cut" type="button">↪ ВЫЙТИ</button>
+        <button id="logout" class="logout-button cut" type="button">LOG OUT</button>
       </section>
     </div>
-    <nav class="bottom-nav" aria-label="Основное меню">
-      <button class="nav-item active" data-page-link="home" type="button"><span>⌂</span>ГЛАВНАЯ</button>
-      <button class="nav-item" data-page-link="features" type="button"><span>▦</span>ФУНКЦИИ</button>
-      <button class="nav-item" data-page-link="account" type="button"><span>◉</span>АККАУНТ</button>
+    <nav class="bottom-nav" aria-label="Main menu">
+      <button class="nav-item active" data-page-link="home" type="button">HOME</button>
+      <button class="nav-item" data-page-link="features" type="button">FEATURES</button>
+      <button class="nav-item" data-page-link="account" type="button">ACCOUNT</button>
     </nav>
   </div>
 
   <dialog id="version-dialog" class="modal cut">
-    <div class="modal-head"><div><h2>Выберите версию</h2><p>Платформа определяет формат подписки Happ.</p></div><button id="close-version" type="button" aria-label="Закрыть">×</button></div>
-    <div class="version-group"><h3>Free Fire</h3><button data-version="android" type="button"><strong>Android</strong><small>Free Fire • выбор приложения для VPN</small><span>ВЫБРАТЬ ↗</span></button><button data-version="ios" type="button"><strong>iPhone / iOS</strong><small>VPN для всего устройства</small><span>ВЫБРАТЬ ↗</span></button></div>
+    <div class="modal-head"><div><h2>Choose your version</h2><p>Pick your game and platform. It sets which features you can use.</p></div><button id="close-version" type="button" aria-label="Close">X</button></div>
+    <div class="version-group"><h3>Free Fire</h3><button data-version="android" type="button"><strong>Android</strong><small><b>AIM FREEZE</b> <b>GHOST</b></small><span>SELECT ANDROID</span></button><button data-version="ios" type="button"><strong>iPhone / iOS</strong><small><b>AIMBOT</b> <b>AIM FREEZE</b></small><span>SELECT IPHONE</span></button></div>
+  </dialog>
+  <dialog id="menu-dialog" class="modal cut">
+    <div class="modal-head"><div><h2>SHAPA WIRE</h2><p>Choose a page</p></div><button id="menu-close" type="button" aria-label="Close">X</button></div>
+    <div class="menu-links"><button data-menu-page="home" type="button">HOME</button><button data-menu-page="features" type="button">FEATURES</button><button data-menu-page="account" type="button">ACCOUNT</button><button id="menu-version" type="button">CHOOSE VERSION</button></div>
   </dialog>
   <dialog id="config-dialog" class="modal cut">
-    <div class="modal-head"><div><h2>Подключить Happ</h2><p id="config-title">Подписка SHAPA WIRE</p></div><button id="close-config" type="button" aria-label="Закрыть">×</button></div>
-    <img id="config-qr" class="qr" alt="QR-код подписки Happ">
-    <p class="hint">Откройте Happ → «+» → добавьте подписку через ссылку или QR-код.</p>
-    <button id="copy-config" class="accent-button" type="button">СКОПИРОВАТЬ ССЫЛКУ</button>
-    <a id="download-config" class="secondary-button" download="shapa-wire.txt">СКАЧАТЬ КОНФИГ</a>
-    <a class="app-link" href="https://www.happ.su/" target="_blank" rel="noopener">Установить Happ VPN ↗</a>
+    <div class="modal-head"><div><h2>Connect with Happ</h2><p id="config-title">SHAPA WIRE subscription</p></div><button id="close-config" type="button" aria-label="Close">X</button></div>
+    <img id="config-qr" class="qr" alt="Happ subscription QR code">
+    <p class="hint">Open Happ, add a subscription, then scan this code or paste the link.</p>
+    <button id="copy-config" class="accent-button" type="button">COPY LINK</button>
+    <a id="download-config" class="secondary-button" download="shapa-wire.txt">DOWNLOAD CONFIG</a>
+    <a class="app-link" href="https://www.happ.su/" target="_blank" rel="noopener">GET HAPP VPN</a>
   </dialog>
   <dialog id="editor" class="modal cut">
-    <div class="modal-head"><div><h2 id="dialog-title">Новый конфиг</h2><p>Добавьте свой VPN сервер</p></div><button id="close-dialog" type="button" aria-label="Закрыть">×</button></div>
+    <div class="modal-head"><div><h2 id="dialog-title">New config</h2><p>Add your VPN server</p></div><button id="close-dialog" type="button" aria-label="Close">X</button></div>
     <form id="profile-form" method="dialog">
-      <label for="name">НАЗВАНИЕ</label><input id="name" name="name" maxlength="60" required placeholder="Например, Free Fire EU">
-      <label for="uri">ССЫЛКА VPN СЕРВЕРА</label><textarea id="uri" name="uri" rows="3" required placeholder="vless://... или hy2://..."></textarea>
-      <label for="platform">ПЛАТФОРМА</label><select id="platform" name="platform"><option value="android">Android</option><option value="ios">iPhone / iOS</option></select>
-      <div id="game-field"><label for="packageId">ИГРА (ANDROID)</label><select id="packageId" name="packageId"><option value="com.dts.freefireth">Free Fire</option><option value="com.dts.freefiremax">Free Fire MAX</option></select></div>
+      <label for="name">NAME</label><input id="name" name="name" maxlength="60" required placeholder="Example: Free Fire EU">
+      <label for="uri">VPN SERVER LINK</label><textarea id="uri" name="uri" rows="3" required placeholder="vless://... or hy2://..."></textarea>
+      <label for="platform">PLATFORM</label><select id="platform" name="platform"><option value="android">Android</option><option value="ios">iPhone / iOS</option></select>
+      <div id="game-field"><label for="packageId">GAME (ANDROID)</label><select id="packageId" name="packageId"><option value="com.dts.freefireth">Free Fire</option><option value="com.dts.freefiremax">Free Fire MAX</option></select></div>
       <p id="platform-hint" class="hint"></p><p id="form-error" class="error" role="alert"></p>
-      <button class="accent-button" type="submit">СОХРАНИТЬ КОНФИГ</button>
+      <button class="accent-button" type="submit">SAVE CONFIG</button>
     </form>
   </dialog>
   <div id="toast" role="status" aria-live="polite"></div>

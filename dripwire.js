@@ -8,8 +8,8 @@ const FEATURE_GROUPS = {
 function upstreamError(stage, status, body) {
   const detail = typeof body?.detail === 'string' ? body.detail : body?.detail?.code;
   const message = status === 401 || status === 403
-    ? 'Срок действия ключа DripWire истёк или доступ отклонён'
-    : `DripWire ${stage}: HTTP ${status}${detail ? ` (${String(detail).slice(0, 80)})` : ''}`;
+    ? 'Key has expired or access was denied'
+    : `Feature service ${stage}: HTTP ${status}${detail ? ` (${String(detail).slice(0, 80)})` : ''}`;
   return Object.assign(new Error(message), { status: status === 401 || status === 403 ? 401 : 502 });
 }
 
@@ -29,7 +29,7 @@ export class DripBridge {
         signal: AbortSignal.timeout(12000)
       });
     } catch (error) {
-      throw Object.assign(new Error(`DripWire ${path}: соединение не удалось (${error.cause?.code || error.name})`), { status: 502 });
+      throw Object.assign(new Error(`Feature service ${path}: connection failed (${error.cause?.code || error.name})`), { status: 502 });
     }
     let body = null;
     try { body = await response.json(); } catch { /* HTTP 204 or an upstream error page */ }
@@ -39,18 +39,18 @@ export class DripBridge {
 
   async connect(session, key) {
     if (!/^\d{6,32}$/.test(String(key || ''))) {
-      throw Object.assign(new Error('Введите цифровой ключ DripWire'), { status: 400 });
+      throw Object.assign(new Error('Enter a numeric access key'), { status: 400 });
     }
     const data = await this.request('/login', 'POST', { key: String(key) });
     if (!data?.access_token || !data?.refresh_token) {
-      throw Object.assign(new Error('DripWire /login: токены не получены'), { status: 502 });
+      throw Object.assign(new Error('Feature service /login: no access token returned'), { status: 502 });
     }
     session.drip = { access: data.access_token, refresh: data.refresh_token };
     return this.state(session);
   }
 
   async authorized(session, path, method = 'GET', data = null) {
-    if (!session.drip) throw Object.assign(new Error('Сначала введите ключ DripWire'), { status: 401 });
+    if (!session.drip) throw Object.assign(new Error('Enter your access key first'), { status: 401 });
     try {
       return await this.request(path, method, data, session.drip.access);
     } catch (error) {
@@ -73,14 +73,24 @@ export class DripBridge {
     const variants = await this.authorized(session, '/variants');
     const features = await this.authorized(session, '/features');
     const config = await this.authorized(session, '/config');
-    return { connected: true, me: { activated_at: me.activated_at, expires_at: me.expires_at, device_bound: me.device_bound }, variants, features, config };
+    const servers = await this.authorized(session, '/servers');
+    return { connected: true, me: { activated_at: me.activated_at, expires_at: me.expires_at, device_bound: me.device_bound }, variants, features, config, servers };
   }
 
   async variant(session, value) {
     if (!['ff_android', 'ff_ios'].includes(value)) {
-      throw Object.assign(new Error('Неизвестная версия Free Fire'), { status: 400 });
+      throw Object.assign(new Error('Unknown Free Fire version'), { status: 400 });
     }
     await this.authorized(session, '/variants', 'PUT', { variant: value });
+    return this.state(session);
+  }
+
+  async server(session, region) {
+    const servers = await this.authorized(session, '/servers');
+    if (!servers.servers?.some(item => item.id === region)) {
+      throw Object.assign(new Error('Unknown region'), { status: 400 });
+    }
+    await this.authorized(session, '/servers', 'PUT', { region });
     return this.state(session);
   }
 
@@ -88,22 +98,22 @@ export class DripBridge {
     const variants = await this.authorized(session, '/variants');
     const selected = variants.variants?.find(item => item.id === variants.selected);
     if (!selected || selected.maintenance) {
-      throw Object.assign(new Error('Сначала выберите доступную версию игры'), { status: 400 });
+      throw Object.assign(new Error('Choose an available game version first'), { status: 400 });
     }
     const cleaned = {};
     for (const [field, raw] of Object.entries(patch || {})) {
       const group = Object.keys(FEATURE_GROUPS).find(name => FEATURE_GROUPS[name].includes(field));
       if (!group || !selected.allowed.includes(group)) {
-        throw Object.assign(new Error(`Функция ${field} недоступна для ${selected.platform}`), { status: 400 });
+        throw Object.assign(new Error(`Feature ${field} is unavailable for ${selected.platform}`), { status: 400 });
       }
       const value = Number(raw);
       if (!Number.isInteger(value) || (field === 'aim_height' ? value < 40 || value > 90 : value !== 0 && value !== 1)) {
-        throw Object.assign(new Error(`Некорректное значение ${field}`), { status: 400 });
+        throw Object.assign(new Error(`Invalid value for ${field}`), { status: 400 });
       }
       cleaned[field] = value;
     }
     if (!Object.keys(cleaned).length) {
-      throw Object.assign(new Error('Настройки не указаны'), { status: 400 });
+      throw Object.assign(new Error('No settings provided'), { status: 400 });
     }
     await this.authorized(session, '/features', 'PUT', cleaned);
     return this.state(session);

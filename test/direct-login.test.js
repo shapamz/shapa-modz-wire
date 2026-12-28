@@ -6,7 +6,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-test('ключ DripWire открывает только свои функции, ключ SHAPA открывает профили', async () => {
+test('licensed key opens features while owner key opens profiles', async () => {
   const mock = http.createServer(async (req, res) => {
     let body = '';
     for await (const chunk of req) body += chunk;
@@ -17,6 +17,7 @@ test('ключ DripWire открывает только свои функции,
       : req.url === '/me' ? { expires_at: new Date(Date.now() + 3600000).toISOString(), activated_at: new Date().toISOString(), device_bound: false }
       : req.url === '/variants' ? { selected: 'ff_ios', variants: [{ id: 'ff_ios', platform: 'iOS', allowed: ['aimbot', 'aim_freeze'], maintenance: false }] }
       : req.url === '/features' ? { aimbot: 0, aim_height: 90, freeze_fire: 0, freeze_scope: 0 }
+      : req.url === '/servers' ? { selected: 'br', servers: [{ id: 'br', name: 'Brazil' }] }
       : req.url === '/config' ? { deep_link: 'happ://example', sub_url: 'https://example.test/sub' }
       : null;
     if (!data) { res.writeHead(404); res.end('{}'); return; }
@@ -49,8 +50,13 @@ test('ключ DripWire открывает только свои функции,
     assert.equal(drip.role, 'drip');
     assert.equal((await (await fetch(base + '/api/me', { headers: { cookie: drip.cookie } })).json()).role, 'drip');
     assert.equal((await fetch(base + '/api/profiles', { headers: { cookie: drip.cookie } })).status, 403);
-    assert.equal((await fetch(base + '/api/sessions', { headers: { cookie: drip.cookie } })).status, 403);
+    const dripSessions = await (await fetch(base + '/api/sessions', { headers: { cookie: drip.cookie } })).json();
+    assert.equal(dripSessions.sessions.length, 1);
+    assert.equal(dripSessions.sessions[0].current, true);
     assert.equal((await (await fetch(base + '/api/drip/state', { headers: { cookie: drip.cookie } })).json()).connected, true);
+    const qr = await fetch(base + '/api/drip/qr', { headers: { cookie: drip.cookie } });
+    assert.equal(qr.status, 200);
+    assert.match(await qr.text(), /<svg/);
     const admin = await login('local-admin-key');
     assert.equal(admin.role, 'admin');
     assert.equal((await fetch(base + '/api/profiles', { headers: { cookie: admin.cookie } })).status, 200);

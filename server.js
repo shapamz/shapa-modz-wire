@@ -81,10 +81,10 @@ async function bodyJson(req) {
   let body = '';
   for await (const chunk of req) {
     body += chunk;
-    if (body.length > MAX_BODY) throw Object.assign(new Error('Слишком большой запрос'), { status: 413 });
+    if (body.length > MAX_BODY) throw Object.assign(new Error('Request is too large'), { status: 413 });
   }
   try { return JSON.parse(body || '{}'); }
-  catch { throw Object.assign(new Error('Некорректный JSON'), { status: 400 }); }
+  catch { throw Object.assign(new Error('Invalid JSON'), { status: 400 }); }
 }
 function sameOrigin(req) {
   const origin = req.headers.origin;
@@ -97,11 +97,11 @@ function cleanProfile(input, current = {}) {
   const uri = String(input.uri ?? current.uri ?? '').trim();
   const platform = String(input.platform ?? current.platform ?? 'android');
   const packageId = String(input.packageId ?? current.packageId ?? packages[0]);
-  if (!name || name.length > 60) throw Object.assign(new Error('Название: от 1 до 60 символов'), { status: 400 });
-  if (!['android', 'ios'].includes(platform)) throw Object.assign(new Error('Неизвестная платформа'), { status: 400 });
-  if (!packages.includes(packageId)) throw Object.assign(new Error('Неизвестный пакет Free Fire'), { status: 400 });
+  if (!name || name.length > 60) throw Object.assign(new Error('Name must be 1 to 60 characters'), { status: 400 });
+  if (!['android', 'ios'].includes(platform)) throw Object.assign(new Error('Unknown platform'), { status: 400 });
+  if (!packages.includes(packageId)) throw Object.assign(new Error('Unknown Free Fire package'), { status: 400 });
   if (uri.length > 8192 || !/^(vless|vmess|ss|trojan|socks|hysteria2|hy2):\/\/\S+$/i.test(uri)) {
-    throw Object.assign(new Error('Нужна рабочая ссылка VLESS, VMess, Shadowsocks, Trojan, SOCKS или Hysteria2'), { status: 400 });
+    throw Object.assign(new Error('Enter a VLESS, VMess, Shadowsocks, Trojan, SOCKS or Hysteria2 link'), { status: 400 });
   }
   return { name, uri, platform, packageId };
 }
@@ -145,7 +145,7 @@ const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
     const method = req.method;
-    if (method !== 'GET' && !sameOrigin(req)) return fail(res, 403, 'Запрос с другого сайта отклонён');
+    if (method !== 'GET' && !sameOrigin(req)) return fail(res, 403, 'Cross-origin request rejected');
     if (url.pathname === '/api/health' && method === 'GET') return reply(res, 200, { ok: true });
     if (url.pathname === '/api/me' && method === 'GET') {
       const session = currentSession(req);
@@ -154,15 +154,15 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/login' && method === 'POST') {
       const ip = req.socket.remoteAddress || 'unknown';
       const record = attempts.get(ip) || { count: 0, until: 0 };
-      if (record.until > Date.now()) return fail(res, 429, 'Слишком много попыток. Повторите позже');
+      if (record.until > Date.now()) return fail(res, 429, 'Too many attempts. Try again later');
       const { key } = await bodyJson(req);
       const candidate = hashKey(String(key || ''), store.salt);
       const good = timingSafeEqual(Buffer.from(candidate, 'hex'), Buffer.from(store.keyHash, 'hex'));
-      const session = { role: good ? 'admin' : 'drip', expires: Date.now() + 24 * 3600_000, createdAt: new Date().toISOString(), userAgent: String(req.headers['user-agent'] || 'Браузер').slice(0, 160) };
+      const session = { role: good ? 'admin' : 'drip', expires: Date.now() + 24 * 3600_000, createdAt: new Date().toISOString(), userAgent: String(req.headers['user-agent'] || 'Browser').slice(0, 160) };
       if (!good) {
         if (!/^\d{6,32}$/.test(String(key || ''))) {
           failedLogin(ip, record);
-          return fail(res, 401, 'Неверный ключ');
+          return fail(res, 401, 'Invalid key');
         }
         let dripState;
         try { dripState = await dripBridge.connect(session, String(key)); }
@@ -173,7 +173,7 @@ const server = http.createServer(async (req, res) => {
         const licenseExpiry = Date.parse(dripState.me?.expires_at);
         if (!Number.isFinite(licenseExpiry) || licenseExpiry <= Date.now()) {
           failedLogin(ip, record);
-          return fail(res, 401, 'Срок действия ключа DripWire истёк');
+          return fail(res, 401, 'Key has expired');
         }
         session.licenseExpiresAt = dripState.me.expires_at;
         session.expires = Math.min(session.expires, licenseExpiry);
@@ -192,17 +192,17 @@ const server = http.createServer(async (req, res) => {
     if (sub && method === 'GET') {
       await seedVpnProfile(req);
       const profile = store.profiles.find(p => p.token === sub[1]);
-      if (!profile) return fail(res, 404, 'Подписка не найдена');
+      if (!profile) return fail(res, 404, 'Subscription not found');
       const appRouting = (profile.platform || 'android') === 'android' ? `#per-app-proxy-mode: on\n#per-app-proxy-list-set: ${profile.packageId}\n` : '';
       const text = `#profile-title: SHAPA WIRE - ${profile.name}\n#profile-update-interval: 6\n${appRouting}${profile.uri}\n`;
       res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
       return res.end(text);
     }
     if (url.pathname.startsWith('/api/')) {
-      if (!authorized(req)) return fail(res, 401, 'Требуется вход');
+      if (!authorized(req)) return fail(res, 401, 'Sign in required');
       const session = currentSession(req);
       if (url.pathname === '/api/drip/connect' && method === 'POST') {
-        if (session.role !== 'admin') return fail(res, 403, 'Для смены ключа выйдите и войдите снова');
+        if (session.role !== 'admin') return fail(res, 403, 'Sign out before changing the key');
         const { key: dripKey } = await bodyJson(req);
         return reply(res, 200, await dripBridge.connect(session, dripKey));
       }
@@ -213,21 +213,33 @@ const server = http.createServer(async (req, res) => {
         const { variant } = await bodyJson(req);
         return reply(res, 200, await dripBridge.variant(session, variant));
       }
+      if (url.pathname === '/api/drip/server' && method === 'PUT') {
+        const { region } = await bodyJson(req);
+        return reply(res, 200, await dripBridge.server(session, region));
+      }
       if (url.pathname === '/api/drip/features' && method === 'PUT') {
         return reply(res, 200, await dripBridge.features(session, await bodyJson(req)));
       }
+      if (url.pathname === '/api/drip/qr' && method === 'GET') {
+        const config = await dripBridge.authorized(session, '/config');
+        if (!config?.deep_link) return fail(res, 404, 'Configuration link not found');
+        const svg = await QRCode.toString(config.deep_link, { type: 'svg', margin: 2, width: 240 });
+        res.writeHead(200, { 'content-type': 'image/svg+xml; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': "default-src 'none'", 'x-content-type-options': 'nosniff' });
+        return res.end(svg);
+      }
       if (url.pathname === '/api/drip/disconnect' && method === 'POST') {
-        if (session.role !== 'admin') return fail(res, 403, 'Для выхода используйте кнопку «Выйти»');
+        if (session.role !== 'admin') return fail(res, 403, 'Use the Log out button to leave');
         session.drip = null;
         return reply(res, 200, { connected: false });
       }
       if (url.pathname === '/api/sessions' && method === 'GET') {
-        if (session.role !== 'admin') return fail(res, 403, 'Доступ только для владельца SHAPA WIRE');
         const currentId = parseCookies(req).session;
-        const active = [...sessions].filter(([, session]) => session.expires >= Date.now());
+        const active = session.role === 'admin'
+          ? [...sessions].filter(([, item]) => item.expires >= Date.now() && item.role === 'admin')
+          : [[currentId, session]];
         return reply(res, 200, { sessions: active.map(([id, session]) => ({ current: id === currentId, createdAt: session.createdAt, expiresAt: new Date(session.expires).toISOString(), userAgent: session.userAgent })) });
       }
-      if (url.pathname.startsWith('/api/profiles') && session.role !== 'admin') return fail(res, 403, 'Доступ только для владельца SHAPA WIRE');
+      if (url.pathname.startsWith('/api/profiles') && session.role !== 'admin') return fail(res, 403, 'SHAPA WIRE owner access required');
       if (url.pathname === '/api/profiles' && method === 'GET') {
         await seedVpnProfile(req);
         return reply(res, 200, { profiles: store.profiles.map(p => ({ ...publicProfile(p), subscriptionUrl: subscriptionUrl(req, p) })) });
@@ -241,7 +253,7 @@ const server = http.createServer(async (req, res) => {
       const match = url.pathname.match(/^\/api\/profiles\/([a-f0-9]{16})(?:\/(qr|rotate))?$/);
       if (match) {
         const profile = findProfile(match[1]);
-        if (!profile) return fail(res, 404, 'Конфиг не найден');
+        if (!profile) return fail(res, 404, 'Config not found');
         if (match[2] === 'qr' && method === 'GET') {
           const svg = await QRCode.toString(subscriptionUrl(req, profile), { type: 'svg', margin: 2, width: 240 });
           res.writeHead(200, { 'content-type': 'image/svg+xml; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': "default-src 'none'", 'x-content-type-options': 'nosniff' });
@@ -260,18 +272,18 @@ const server = http.createServer(async (req, res) => {
           return reply(res, 200, { ok: true });
         }
       }
-      return fail(res, 404, 'API маршрут не найден');
+      return fail(res, 404, 'API route not found');
     }
-    if (method !== 'GET') return fail(res, 405, 'Метод не поддерживается');
+    if (method !== 'GET') return fail(res, 405, 'Method not allowed');
     const relative = url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname.slice(1));
     const filePath = path.resolve(publicDir, relative);
-    if (!filePath.startsWith(publicDir + path.sep)) return fail(res, 403, 'Доступ запрещён');
-    if (!fs.existsSync(filePath) || !fs.statSync(filePath).isFile()) return fail(res, 404, 'Файл не найден');
+    if (!filePath.startsWith(publicDir + path.sep)) return fail(res, 403, 'Access denied');
+    if (!fs.existsSync(filePath) || !fs.statSync(filePath).isFile()) return fail(res, 404, 'File not found');
     const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png' };
     res.writeHead(200, { 'content-type': `${types[path.extname(filePath)] || 'application/octet-stream'}; charset=utf-8`, 'x-content-type-options': 'nosniff', 'cache-control': 'no-store' });
     fs.createReadStream(filePath).pipe(res);
   } catch (error) {
-    fail(res, error.status || 500, error.status ? error.message : 'Ошибка сервера');
+    fail(res, error.status || 500, error.status ? error.message : 'Server error');
     if (!error.status) console.error(error);
   }
 });
@@ -288,4 +300,4 @@ server.on('upgrade', (req, socket, head) => {
   socket.on('error', () => upstream.destroy());
 });
 startXray();
-server.listen(port, host, () => console.log(`SHAPA WIRE: http://${host}:${port} (ключ: ${keyPath})`));
+server.listen(port, host, () => console.log(`SHAPA WIRE: http://${host}:${port} (key file: ${keyPath})`));

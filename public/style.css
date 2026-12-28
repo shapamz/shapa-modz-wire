@@ -103,8 +103,29 @@ input:focus,textarea:focus,select:focus{border-color:#9d6ef3}
 .drip-config-actions .accent-button{display:grid;place-items:center;font-size:13px;min-height:48px}
 .drip-config-actions button,.drip-disconnect{border:1px solid #6b5191;background:#1b1626;color:#c6a4f7;padding:12px;font:700 12px 'Chakra Petch',sans-serif;letter-spacing:.08em}
 .drip-disconnect{margin-top:18px;color:#aaa2b8}
-.app.drip-only .region,.app.drip-only #version-open,.app.drip-only [data-page-link=home],.app.drip-only [data-page-link=account]{display:none}
-.app.drip-only .nav-item{width:100%}
+.app.drip-only .region-static,.app.drip-only .admin-profiles,.app.drip-only .platform-switch{display:none}
+.top-actions #region-selector{width:150px;max-width:36vw;padding:10px 12px;appearance:auto;color:#eee}
+.login-avatar{width:142px;height:142px;object-fit:cover;border:1px solid #3a3446;box-shadow:0 0 46px #9c69ef2a}
+.brand img.brand-icon{display:block;object-fit:cover;background:#09090e;border:1px solid #664697;box-shadow:0 0 16px #8e67d044}
+.menu-button{font-size:22px;color:#b592f7;line-height:1}
+.menu-links{display:grid;gap:10px}
+.menu-links button{background:#17131f;border:1px solid #54406e;color:#d2b6f7;text-align:left;padding:18px;font:700 15px 'Chakra Petch',sans-serif;letter-spacing:.1em}
+.version-group small{display:flex;gap:8px;flex-wrap:wrap}
+.version-group small b{display:inline-block;border:1px solid #8965dd;color:#bb9aff;padding:5px 9px;font:700 11px 'Chakra Petch',sans-serif;letter-spacing:.1em}
+.app.drip-only .connect-card{margin-top:28px}
+.app.drip-only .drip-card{display:none}
+.app.drip-only .session-card{min-height:240px;align-items:flex-start}
+.app.drip-only #home-page{padding-bottom:90px}
+.app.drip-only .feature-card{background:#101015}
+.aim-control{display:grid;grid-template-columns:minmax(92px,1fr) 48px 120px;gap:15px;align-items:center;min-height:270px;margin-top:16px;border-top:1px solid #2c2835}
+.aim-marks{height:218px;display:flex;flex-direction:column;justify-content:space-between;color:#777181;font:700 11px 'Chakra Petch',sans-serif;letter-spacing:.08em}
+.aim-marks span:nth-child(2){color:#ae83f1}
+.aim-vertical-range{writing-mode:vertical-lr;direction:rtl;height:216px;width:38px;padding:0;accent-color:#9464e8;background:transparent;border:0}
+.aim-figure{position:relative;height:250px;width:118px;opacity:.85}
+.aim-head{position:absolute;top:15px;left:43px;width:42px;height:67px;border:2px solid #7253a9;border-radius:50%;background:repeating-linear-gradient(130deg,#9067d842 0 2px,transparent 2px 8px)}
+.aim-body{position:absolute;top:92px;left:14px;width:105px;height:140px;border:2px solid #7253a9;border-radius:46% 46% 24px 24px;background:repeating-linear-gradient(130deg,#9067d82e 0 2px,transparent 2px 9px)}
+.aim-target{position:absolute;top:var(--target);left:1px;width:117px;height:1px;border-top:2px dashed #a276eb}
+.aim-target:after{content:"";position:absolute;left:50px;top:-12px;width:20px;height:20px;border:2px solid #a276eb;background:#9f70e844}
 .drip-feature-row{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid #292631;padding:16px 0;font:700 14px 'Chakra Petch',sans-serif}
 .drip-feature-row:first-of-type{margin-top:17px}
 .drip-toggle{min-width:66px;border:1px solid #5d4b73;background:#24222c;color:#a9a5b0;padding:9px;font:700 12px 'Chakra Petch',sans-serif}
@@ -163,5 +184,8 @@ dialog::backdrop{background:#000c;backdrop-filter:blur(4px)}
  .profile-card{flex-wrap:wrap;padding:15px}.profile-actions{width:100%}.feature-card{padding:20px}.feature-head h2{font-size:20px}.locked{font-size:8px}.feature-tabs button{font-size:14px}
  .session-card{padding:17px}.session-card strong{font-size:14px}.session-card mark{font-size:8px}.modal{padding:20px}
  .drip-config-actions{grid-template-columns:1fr}.drip-card .feature-head{align-items:start}.drip-card .feature-head h2{font-size:17px}
+ .brand img.brand-icon{width:46px;height:46px}.top-actions #region-selector{width:100px;font-size:10px;padding:9px 5px}.menu-button{font-size:16px}.app.drip-only .topbar{height:100px}
+ .app.drip-only #version-open{display:none}.top-actions{min-width:0}.menu-button{min-width:38px;padding:8px}.app.drip-only .top-actions #region-selector{width:104px;max-width:104px}
+ .aim-control{grid-template-columns:minmax(78px,1fr) 36px 102px;gap:8px}.aim-figure{width:102px}.aim-body{left:8px;width:94px}.aim-target{width:100px}.aim-target:after{left:39px}
 }
 @media(max-width:370px){.region span{display:none}.brand strong{font-size:15px}.facts strong{font-size:9px}.card-top{letter-spacing:.08em}}

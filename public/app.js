@@ -16,6 +16,7 @@ const app = $('#app');
 const versionDialog = $('#version-dialog');
 const configDialog = $('#config-dialog');
 const editor = $('#editor');
+const menuDialog = $('#menu-dialog');
 
 async function api(path, options = {}) {
   const response = await fetch(path, {
@@ -24,7 +25,7 @@ async function api(path, options = {}) {
     ...options
   });
   const data = await response.json();
-  if (!response.ok) throw new Error(data.error || 'Ошибка ' + response.status);
+  if (!response.ok) throw new Error(data.error || 'Error ' + response.status);
   return data;
 }
 
@@ -46,37 +47,37 @@ async function copyText(value) {
     input.style.opacity = '0';
     document.body.append(input);
     input.select();
-    if (!document.execCommand('copy')) throw new Error('Не удалось скопировать');
+    if (!document.execCommand('copy')) throw new Error('Could not copy');
     input.remove();
   }
 }
 
 function formatTimeLeft() {
-  if (!state.expiresAt) return 'БЕЗ СРОКА';
+  if (!state.expiresAt) return 'NO EXPIRY';
   const remaining = new Date(state.expiresAt).getTime() - Date.now();
-  if (remaining <= 0) return 'ИСТЁК';
+  if (remaining <= 0) return 'EXPIRED';
   const days = Math.floor(remaining / 86400000);
   const hours = Math.floor((remaining % 86400000) / 3600000);
   const minutes = Math.floor((remaining % 3600000) / 60000);
-  return days ? days + 'Д ' + hours + 'Ч' : hours + 'Ч ' + minutes + 'М';
+  return days ? days + 'D ' + hours + 'H' : hours + 'H ' + minutes + 'M';
 }
 
 function renderStatus(me) {
   state.expiresAt = me.expiresAt || null;
   $('#time-left').textContent = formatTimeLeft();
   $('#expires').textContent = state.expiresAt
-    ? new Date(state.expiresAt).toLocaleString('ru-RU', { day: '2-digit', month: 'short', year: 'numeric' })
-    : 'БЕЗ СРОКА';
-  $('#activated').textContent = me.vpnEnabled ? 'VPN АКТИВЕН' : 'ПАНЕЛЬ АКТИВНА';
+    ? new Date(state.expiresAt).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+    : 'NO EXPIRY';
+  $('#activated').textContent = me.vpnEnabled ? 'VPN ACTIVE' : 'PANEL ACTIVE';
 }
 
 function renderKey() {
   $('#key-display').textContent = state.revealKey && state.loginKey ? state.loginKey : '••••••••••••';
-  $('#show-key').setAttribute('aria-label', state.revealKey ? 'Скрыть ключ' : 'Показать ключ');
+  $('#show-key').textContent = state.revealKey ? 'HIDE' : 'SHOW';
+  $('#show-key').setAttribute('aria-label', state.revealKey ? 'Hide key' : 'Show key');
 }
 
 function showPage(name) {
-  if (state.role === 'drip') name = 'features';
   $$('.page').forEach(page => page.classList.toggle('hidden', page.dataset.page !== name));
   $$('.nav-item').forEach(button => button.classList.toggle('active', button.dataset.pageLink === name));
   if (name === 'account') loadSessions();
@@ -86,6 +87,11 @@ function showPage(name) {
 
 function setPlatform(platform) {
   if (platform !== 'android' && platform !== 'ios') return;
+  if (state.role === 'drip') {
+    versionDialog.close();
+    updateDrip('/api/drip/variant', 'PUT', { variant: platform === 'ios' ? 'ff_ios' : 'ff_android' });
+    return;
+  }
   state.platform = platform;
   localStorage.setItem('shapa-platform', platform);
   $$('.platform').forEach(button => button.classList.toggle('active', button.dataset.platform === platform));
@@ -115,9 +121,9 @@ function renderProfiles() {
     const empty = document.createElement('div');
     empty.className = 'empty';
     const title = document.createElement('strong');
-    title.textContent = 'Пока нет конфигов';
+    title.textContent = 'No configs yet';
     const message = document.createElement('span');
-    message.textContent = 'Добавьте ссылку VPN сервера для этой платформы.';
+    message.textContent = 'Add a VPN server link for this platform.';
     empty.append(title, message);
     list.append(empty);
     return;
@@ -128,7 +134,7 @@ function renderProfiles() {
     card.dataset.id = profile.id;
     const icon = document.createElement('div');
     icon.className = 'profile-icon';
-    icon.textContent = '◈';
+    icon.textContent = 'SW';
     const main = document.createElement('div');
     main.className = 'profile-main';
     const title = document.createElement('strong');
@@ -140,7 +146,7 @@ function renderProfiles() {
     main.append(title, details);
     const actions = document.createElement('div');
     actions.className = 'profile-actions';
-    actions.append(button('ПОДКЛЮЧИТЬ', 'install'), button('КОПИЯ', 'copy'), button('QR', 'qr'), button('ИЗМЕНИТЬ', 'edit'), button('⋯', 'more'));
+    actions.append(button('CONNECT', 'install'), button('COPY', 'copy'), button('QR', 'qr'), button('EDIT', 'edit'), button('MORE', 'more'));
     card.append(icon, main, actions);
     list.append(card);
   }
@@ -167,18 +173,18 @@ async function loadSessions() {
       card.className = 'session-card cut';
       const icon = document.createElement('div');
       icon.className = 'session-icon';
-      icon.textContent = '▣';
+      icon.textContent = 'PC';
       const text = document.createElement('div');
       const title = document.createElement('strong');
       title.textContent = session.userAgent.includes('iPhone') ? 'Safari · iPhone'
-        : session.userAgent.includes('Android') ? 'Браузер · Android' : 'Браузер';
+        : session.userAgent.includes('Android') ? 'Browser · Android' : 'Browser';
       const detail = document.createElement('p');
-      detail.textContent = 'Вход: ' + new Date(session.createdAt).toLocaleString('ru-RU');
+      detail.textContent = 'Signed in: ' + new Date(session.createdAt).toLocaleString('en-GB');
       text.append(title, detail);
       card.append(icon, text);
       if (session.current) {
         const mark = document.createElement('mark');
-        mark.textContent = 'ЭТО УСТРОЙСТВО';
+        mark.textContent = 'THIS DEVICE';
         card.append(mark);
       }
       list.append(card);
@@ -190,11 +196,11 @@ async function loadSessions() {
 
 const dripLabels = {
   aimbot: 'AIMBOT', aim_freeze: 'AIM FREEZE', ghost: 'GHOST',
-  awm: 'AWM', moco: 'MOCO', blood_line: 'BLOOD LINE', skins: 'ЗАМЕНА СКИНОВ'
+  awm: 'AWM', moco: 'MOCO', blood_line: 'BLOOD LINE', skins: 'SKIN CHANGER'
 };
 const dripFields = {
-  aimbot: [['aimbot', 'Включить Aimbot']],
-  aim_freeze: [['freeze_fire', 'Заморозка при стрельбе'], ['freeze_scope', 'Заморозка при прицеливании']],
+  aimbot: [['aimbot', 'Enable Aimbot']],
+  aim_freeze: [['freeze_fire', 'Freeze on fire'], ['freeze_scope', 'Freeze on scope']],
   ghost: [['ghost', 'Ghost']]
 };
 
@@ -204,17 +210,19 @@ function renderDrip() {
   $('#drip-login-logout').classList.toggle('hidden', state.role !== 'drip');
   $('#drip-connect-form').classList.toggle('hidden', data.connected);
   $('#drip-connected').classList.toggle('hidden', !data.connected);
+  $('#drip-tabs').classList.toggle('hidden', !data.connected);
   $('#drip-feature-list').classList.toggle('hidden', !data.connected);
   $('#local-feature-demo').classList.toggle('hidden', data.connected);
   if (!data.connected) return;
+  renderDripHome();
   const expiry = new Date(data.me.expires_at);
   $('#drip-expiry').textContent = Number.isNaN(expiry.getTime())
-    ? 'Ключ DripWire подключён'
-    : 'Ключ DripWire действует до ' + expiry.toLocaleString('ru-RU');
+    ? 'Key connected'
+    : 'Key valid until ' + expiry.toLocaleString('en-GB');
   const select = $('#drip-variant');
-  select.replaceChildren(new Option('Выберите платформу', ''));
+  select.replaceChildren(new Option('Choose a platform', ''));
   for (const variant of data.variants.variants || []) {
-    select.add(new Option('Free Fire / ' + variant.platform + (variant.maintenance ? ' · недоступно' : ''), variant.id));
+    select.add(new Option('Free Fire / ' + variant.platform + (variant.maintenance ? ' · unavailable' : ''), variant.id));
   }
   select.value = data.variants.selected || '';
   const link = data.config?.deep_link || '';
@@ -227,12 +235,13 @@ function renderDrip() {
   if (!selected) {
     const note = document.createElement('div');
     note.className = 'feature-note cut';
-    note.textContent = 'Выберите Android или iPhone, чтобы увидеть доступные функции ключа.';
+    note.textContent = 'Choose Android or iPhone to see the available features.';
     list.append(note);
     return;
   }
   for (const [group, label] of Object.entries(dripLabels)) {
     const allowed = selected.allowed?.includes(group) && !selected.maintenance;
+    if (!allowed) continue;
     const card = document.createElement('article');
     card.className = 'feature-card cut';
     const head = document.createElement('div');
@@ -241,9 +250,14 @@ function renderDrip() {
     title.textContent = label;
     const badge = document.createElement('span');
     badge.className = 'locked';
-    badge.textContent = allowed ? 'DRIPWIRE' : 'НЕДОСТУПНО ПО КЛЮЧУ';
+    badge.textContent = 'AVAILABLE';
     head.append(title, badge);
     card.append(head);
+    const description = document.createElement('p');
+    description.textContent = group === 'aimbot' ? 'Adjust aiming and choose the target height.'
+      : group === 'aim_freeze' ? 'Select when the freeze setting is active.'
+      : 'Toggle Ghost for this version.';
+    card.append(description);
     if (allowed) {
       for (const [field, fieldLabel] of dripFields[group] || []) {
         const row = document.createElement('div');
@@ -257,28 +271,58 @@ function renderDrip() {
         toggle.setAttribute('role', 'switch');
         toggle.setAttribute('aria-checked', String(Boolean(data.features[field])));
         toggle.className = 'drip-toggle' + (data.features[field] ? ' on' : '');
-        toggle.textContent = data.features[field] ? 'ВКЛ' : 'ВЫКЛ';
+        toggle.textContent = data.features[field] ? 'ON' : 'OFF';
         row.append(name, toggle);
         card.append(row);
       }
       if (group === 'aimbot') {
         const label = document.createElement('label');
         label.htmlFor = 'drip-aim-height';
-        label.textContent = 'Высота прицела: ' + (data.features.aim_height ?? 90) + '%';
+        label.textContent = 'AIM HEIGHT  ' + (data.features.aim_height ?? 90) + '%';
+        const visual = document.createElement('div');
+        visual.className = 'aim-control';
+        const marks = document.createElement('div');
+        marks.className = 'aim-marks';
+        for (const name of ['HEAD', 'NECK', 'SHOULDER', 'CHEST', 'PELVIS']) {
+          const mark = document.createElement('span');
+          mark.textContent = name;
+          marks.append(mark);
+        }
         const range = document.createElement('input');
         range.type = 'range';
         range.id = 'drip-aim-height';
+        range.className = 'aim-vertical-range';
         range.min = '40'; range.max = '90'; range.step = '1';
         range.value = String(data.features.aim_height ?? 90);
-        card.append(label, range);
+        const figure = document.createElement('div');
+        figure.className = 'aim-figure';
+        figure.style.setProperty('--target', ((90 - Number(range.value)) / 50 * 140 + 75) + 'px');
+        figure.innerHTML = '<div class="aim-head"></div><div class="aim-body"></div><div class="aim-target"></div>';
+        visual.append(marks, range, figure);
+        card.append(label, visual);
       }
-    } else {
-      const note = document.createElement('p');
-      note.textContent = 'DripWire не разрешает эту группу для выбранной версии.';
-      card.append(note);
     }
     list.append(card);
   }
+}
+
+function renderDripHome() {
+  if (state.role !== 'drip' || !state.drip.connected) return;
+  const data = state.drip;
+  state.expiresAt = data.me.expires_at || null;
+  $('#time-left').textContent = formatTimeLeft();
+  const formatDate = value => value ? new Date(value).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '-';
+  $('#activated').textContent = formatDate(data.me.activated_at);
+  $('#expires').textContent = formatDate(data.me.expires_at);
+  const selected = data.variants.variants?.find(item => item.id === data.variants.selected);
+  $('#version-open').textContent = selected ? 'FREE FIRE / ' + selected.platform.toUpperCase() : 'CHOOSE VERSION';
+  if (selected) state.platform = selected.id === 'ff_ios' ? 'ios' : 'android';
+  const regions = $('#region-selector');
+  regions.classList.remove('hidden');
+  regions.replaceChildren();
+  for (const server of data.servers?.servers || []) regions.add(new Option(server.name, server.id));
+  regions.value = data.servers?.selected || '';
+  renderKey();
 }
 
 async function loadDripState() {
@@ -296,7 +340,7 @@ async function updateDrip(path, method, input) {
   try {
     state.drip = await api(path, { method, body: JSON.stringify(input) });
     renderDrip();
-    toast('Настройки DripWire сохранены');
+    toast('Settings saved');
   } catch (error) {
     $('#drip-error').textContent = error.message;
   }
@@ -312,7 +356,10 @@ async function showAuth(authorized, me = {}) {
     return;
   }
   if (state.role === 'drip') {
-    showPage('features');
+    await loadDripState();
+    await loadSessions();
+    showPage('home');
+    if (!state.drip.variants?.selected && !versionDialog.open) versionDialog.showModal();
     return;
   }
   renderStatus(me);
@@ -325,7 +372,7 @@ async function showAuth(authorized, me = {}) {
 
 function openConfig(profile) {
   if (!profile) {
-    toast('Сначала создайте конфиг для выбранной платформы');
+    toast('Create a config for this platform first');
     return;
   }
   state.activeConfig = profile;
@@ -336,9 +383,19 @@ function openConfig(profile) {
   configDialog.showModal();
 }
 
+function openDripConfig() {
+  if (!state.drip.connected || !state.drip.config?.sub_url) return toast('Config is not available yet');
+  state.activeConfig = { subscriptionUrl: state.drip.config.sub_url };
+  $('#config-title').textContent = 'Free Fire configuration';
+  $('#config-qr').src = '/api/drip/qr';
+  $('#download-config').href = state.drip.config.sub_url;
+  $('#download-config').download = 'shapa-wire-config.json';
+  configDialog.showModal();
+}
+
 function openEditor(profile = null) {
   state.editing = profile ? profile.id : null;
-  $('#dialog-title').textContent = profile ? 'Изменить конфиг' : 'Новый конфиг';
+  $('#dialog-title').textContent = profile ? 'Edit config' : 'New config';
   $('#name').value = profile ? profile.name : '';
   $('#uri').value = profile ? profile.uri : '';
   $('#platform').value = profile ? profile.platform : (state.platform || 'android');
@@ -352,8 +409,8 @@ function updatePlatformHint() {
   const ios = $('#platform').value === 'ios';
   $('#game-field').classList.toggle('hidden', ios);
   $('#platform-hint').textContent = ios
-    ? 'На iPhone подписка Happ направляет через VPN всё устройство.'
-    : 'На Android через VPN направляется выбранная игра.';
+    ? 'On iPhone, Happ routes the whole device through VPN.'
+    : 'On Android, Happ routes the selected game through VPN.';
 }
 
 $('#login-form').addEventListener('submit', async event => {
@@ -362,7 +419,7 @@ $('#login-form').addEventListener('submit', async event => {
   const key = $('#key').value;
   try {
     const result = await api('/api/login', { method: 'POST', body: JSON.stringify({ key }) });
-    state.loginKey = result.role === 'admin' ? key : null;
+    state.loginKey = key;
     $('#key').value = '';
     await showAuth(true, await api('/api/me'));
   } catch (error) {
@@ -385,23 +442,28 @@ $('#drip-login-logout').addEventListener('click', logout);
 
 $('#refresh-status').addEventListener('click', async () => {
   try {
+    if (state.role === 'drip') {
+      await Promise.all([loadDripState(), loadSessions()]);
+      toast('Status refreshed');
+      return;
+    }
     const [me, health] = await Promise.all([api('/api/me'), api('/api/health')]);
     renderStatus(me);
     await loadSessions();
-    toast(health.ok ? 'Сервер работает' : 'Сервер не отвечает');
+    toast(health.ok ? 'Server is online' : 'Server is unavailable');
   } catch (error) {
     toast(error.message);
   }
 });
 
 $('#show-key').addEventListener('click', () => {
-  if (!state.loginKey) return toast('Для просмотра ключа войдите повторно');
+  if (!state.loginKey) return toast('Sign in again to view the key');
   state.revealKey = !state.revealKey;
   renderKey();
 });
 $('#copy-key').addEventListener('click', async () => {
-  if (!state.loginKey) return toast('Для копирования ключа войдите повторно');
-  try { await copyText(state.loginKey); toast('Ключ скопирован'); }
+  if (!state.loginKey) return toast('Sign in again to copy the key');
+  try { await copyText(state.loginKey); toast('Key copied'); }
   catch (error) { toast(error.message); }
 });
 
@@ -410,11 +472,16 @@ $$('[data-platform]').forEach(button => button.addEventListener('click', () => s
 $$('[data-version]').forEach(button => button.addEventListener('click', () => setPlatform(button.dataset.version)));
 $('#version-open').addEventListener('click', () => versionDialog.showModal());
 $('#close-version').addEventListener('click', () => versionDialog.close());
-$('#install-config').addEventListener('click', () => openConfig(selectedProfile()));
+$('#install-config').addEventListener('click', () => state.role === 'drip' ? openDripConfig() : openConfig(selectedProfile()));
+$('#region-selector').addEventListener('change', event => updateDrip('/api/drip/server', 'PUT', { region: event.target.value }));
+$('#menu-open').addEventListener('click', () => menuDialog.showModal());
+$('#menu-close').addEventListener('click', () => menuDialog.close());
+$('#menu-version').addEventListener('click', () => { menuDialog.close(); versionDialog.showModal(); });
+$$('[data-menu-page]').forEach(button => button.addEventListener('click', () => { menuDialog.close(); showPage(button.dataset.menuPage); }));
 $('#close-config').addEventListener('click', () => configDialog.close());
 $('#copy-config').addEventListener('click', async () => {
   if (!state.activeConfig) return;
-  try { await copyText(state.activeConfig.subscriptionUrl); toast('Ссылка скопирована'); }
+  try { await copyText(state.activeConfig.subscriptionUrl); toast('Link copied'); }
   catch (error) { toast(error.message); }
 });
 $('#new-profile').addEventListener('click', () => openEditor());
@@ -442,14 +509,14 @@ $('#drip-feature-list').addEventListener('change', async event => {
 $('#drip-copy-sub').addEventListener('click', async () => {
   try {
     await copyText(state.drip.config.sub_url);
-    toast('Ссылка DripWire скопирована');
+    toast('Link copied');
   } catch (error) { toast(error.message); }
 });
 $('#drip-disconnect').addEventListener('click', async () => {
   try {
     state.drip = await api('/api/drip/disconnect', { method: 'POST' });
     renderDrip();
-    toast('Ключ отключён от этой панели');
+    toast('Key disconnected from this panel');
   } catch (error) { $('#drip-error').textContent = error.message; }
 });
 
@@ -469,7 +536,7 @@ $('#profile-form').addEventListener('submit', async event => {
     });
     editor.close();
     await loadProfiles();
-    toast('Конфиг сохранён');
+    toast('Config saved');
   } catch (error) {
     $('#form-error').textContent = error.message;
   }
@@ -485,20 +552,20 @@ $('#profiles-list').addEventListener('click', async event => {
     if (target.dataset.action === 'install' || target.dataset.action === 'qr') openConfig(profile);
     if (target.dataset.action === 'copy') {
       await copyText(profile.subscriptionUrl);
-      toast('Ссылка скопирована');
+      toast('Link copied');
     }
     if (target.dataset.action === 'edit') openEditor(profile);
     if (target.dataset.action === 'more') {
-      const choice = prompt('Действие: rotate — перевыпустить ссылку; delete — удалить конфиг');
-      if (choice === 'rotate' && confirm('Старая ссылка перестанет работать. Продолжить?')) {
+      const choice = prompt('Type rotate to renew the link, or delete to remove this config');
+      if (choice === 'rotate' && confirm('The old link will stop working. Continue?')) {
         await api('/api/profiles/' + profile.id + '/rotate', { method: 'POST' });
         await loadProfiles();
-        toast('Ссылка перевыпущена');
+        toast('Link renewed');
       }
-      if (choice === 'delete' && confirm('Удалить конфиг «' + profile.name + '»?')) {
+      if (choice === 'delete' && confirm('Delete config "' + profile.name + '"?')) {
         await api('/api/profiles/' + profile.id, { method: 'DELETE' });
         await loadProfiles();
-        toast('Конфиг удалён');
+        toast('Config deleted');
       }
     }
   } catch (error) {

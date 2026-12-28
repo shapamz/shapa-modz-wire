@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import { DripBridge } from '../dripwire.js';
 
-test('ключ DripWire управляет только разрешёнными настройками и не сохраняется в сессии', async () => {
+test('licensed key controls only allowed settings and is not stored in the session', async () => {
   let selected = null;
+  let region = 'br';
   const features = { aimbot: 0, aim_height: 90, freeze_fire: 0, freeze_scope: 0, ghost: 0 };
   const server = http.createServer(async (req, res) => {
     let body = '';
@@ -26,6 +27,9 @@ test('ключ DripWire управляет только разрешёнными
     } else if (req.url === '/features') {
       if (req.method === 'PUT') Object.assign(features, input);
       result = features;
+    } else if (req.url === '/servers') {
+      if (req.method === 'PUT') region = input.region;
+      result = { selected: region, servers: [{ id: 'br', name: 'Brazil' }, { id: 'eu', name: 'Europe' }] };
     } else if (req.url === '/config') result = { deep_link: 'happ://test', sub_url: 'https://example.test/sub' };
     else { res.writeHead(404); res.end('{}'); return; }
     res.writeHead(200, { 'content-type': 'application/json' });
@@ -42,8 +46,10 @@ test('ключ DripWire управляет только разрешёнными
     const updated = await bridge.features(session, { aimbot: 1, aim_height: 73 });
     assert.equal(updated.features.aimbot, 1);
     assert.equal(updated.features.aim_height, 73);
-    await assert.rejects(() => bridge.features(session, { ghost: 1 }), /недоступна/);
-    await assert.rejects(() => bridge.features(session, { aim_height: 101 }), /Некорректное/);
+    assert.equal((await bridge.server(session, 'eu')).servers.selected, 'eu');
+    await assert.rejects(() => bridge.server(session, 'unknown'), /Unknown region/);
+    await assert.rejects(() => bridge.features(session, { ghost: 1 }), /unavailable/);
+    await assert.rejects(() => bridge.features(session, { aim_height: 101 }), /Invalid value/);
   } finally {
     server.close();
   }
